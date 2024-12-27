@@ -1,6 +1,5 @@
 package com.stewiechen.texture.renderer.decoder;
 
-import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -31,9 +30,6 @@ public abstract class Decoder {
 
     protected final HandlerHolder renderThread = new HandlerHolder(null, null);
     protected final HandlerHolder decodeThread = new HandlerHolder(null, null);
-
-    private int surfaceWidth = 0;
-    private int surfaceHeight = 0;
 
     private boolean isLoop = false;
 
@@ -81,8 +77,6 @@ public abstract class Decoder {
     }
 
     public void updateViewPort(int width, int height) {
-        surfaceWidth = width;
-        surfaceHeight = height;
         if (render != null) {
             render.updateViewPort(width, height);
         }
@@ -125,10 +119,17 @@ public abstract class Decoder {
         }
     }
 
-    protected void onRender(long frameIndex) {
+    protected void onDecode(long frameIndex) {
+        Log.d(TAG, "onDecode");
+        if (decoderListener != null) {
+            mainHandler.post(() -> decoderListener.onDecode(frameIndex));
+        }
+    }
+
+    protected void onRender() {
         Log.d(TAG, "onRender");
         if (decoderListener != null) {
-            mainHandler.post(() -> decoderListener.onRender(frameIndex));
+            mainHandler.post(() -> decoderListener.onRender());
         }
     }
 
@@ -169,11 +170,7 @@ public abstract class Decoder {
 
     private static HandlerThread quitSafely(HandlerThread thread) {
         if (thread != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2) {
-                thread.quitSafely();
-            } else {
-                thread.quit();
-            }
+            thread.quitSafely();
         }
         return null;
     }

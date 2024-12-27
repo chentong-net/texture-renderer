@@ -4,6 +4,7 @@ import android.graphics.SurfaceTexture;
 import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.opengl.GLES20;
 import android.util.Log;
 import android.view.Surface;
 
@@ -25,6 +26,8 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
     private int videoHeight = 0;
     private boolean isRunning = false;
 
+    private final int[] genTexture = new int[1];
+
     public HwDecoder(Surface surface) {
         super(surface);
     }
@@ -39,6 +42,7 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
         if (stopFlag) return;
         Log.d(TAG, "onFrameAvailable");
         renderData();
+        onRender();
     }
 
     private void renderData() {
@@ -86,8 +90,9 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
             Log.i(TAG, "video size: " + videoWidth + " x " + videoHeight);
 
             if (render != null) {
-                int externalTexture = render.getExternalTexture();
-                glSurfaceTexture = new SurfaceTexture(externalTexture);
+                GLES20.glGenTextures(genTexture.length, genTexture, 0);
+                render.setTexture(genTexture[0]);
+                glSurfaceTexture = new SurfaceTexture(genTexture[0]);
                 glSurfaceTexture.setOnFrameAvailableListener(this);
                 glSurfaceTexture.setDefaultBufferSize(videoWidth, videoHeight);
                 render.clearFrame();
@@ -104,7 +109,7 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
         try {
             String mime = format.getString(MediaFormat.KEY_MIME);
             if (mime == null) mime = "";
-            Log.i(TAG, "MIME: " + mime);
+            Log.i(TAG, "mime: " + mime);
             mediaCodec = MediaCodec.createDecoderByType(mime);
 
             outputSurface = new Surface(glSurfaceTexture);
@@ -194,7 +199,7 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
                 if (frameIndex == 0 && !isLoop()) {
                     onStart(videoWidth, videoHeight);
                 }
-                onRender(frameIndex);
+                onDecode(frameIndex);
 
                 frameIndex++;
                 Log.d(TAG, "decode frame index: " + frameIndex);

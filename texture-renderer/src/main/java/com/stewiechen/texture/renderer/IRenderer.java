@@ -2,6 +2,8 @@ package com.stewiechen.texture.renderer;
 
 public interface IRenderer {
 
+    void setTexture(int textureId);
+
     /**
      * 渲染上屏
      */
@@ -13,8 +15,6 @@ public interface IRenderer {
      * 显示区域大小变化
      */
     void updateViewPort(int width, int height);
-
-    int getExternalTexture();
 
     void destroy();
 
