@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.Surface;
 import android.view.TextureView;
+import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -25,6 +26,8 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int REQUEST_VIDEO_PICK = 1;
 
+    private boolean isInit = false;
+
     private Decoder decoder;
 
     @Override
@@ -36,7 +39,7 @@ public class MainActivity extends AppCompatActivity {
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
             public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
-                runOnUiThread(() -> openGalleryToPickVideo());
+                isInit = true;
             }
 
             @Override
@@ -57,6 +60,16 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
 
+            }
+        });
+        Button button = findViewById(R.id.openGalleryToPickVideo);
+        button.setOnClickListener((view) -> {
+            if (isInit) {
+                if (decoder != null) {
+                    decoder.stop();
+                    decoder.destroy();
+                }
+                runOnUiThread(this::openGalleryToPickVideo);
             }
         });
     }
