@@ -21,20 +21,21 @@ public class OESRenderer implements IRenderer {
     private int surfaceHeight = 0;
     private final EGLWrapper eglWrapper = new EGLWrapper();
     private int shaderProgram = 0;
-    private final int[] genTexture = new int[1];
+    private int textureId = -1;
     private int uTextureLocation = 0;
     private int aPositionLocation = 0;
     private int aTextureRgbLocation = 0;
 
     public OESRenderer(Surface surface) {
         eglWrapper.init(surface);
-        initRenderer();
     }
 
     /**
      * 初始化渲染环境，获取shader字段，创建绑定纹理
      */
-    public void initRenderer() {
+    public void setTexture(int textureId) {
+        this.textureId = textureId;
+
         shaderProgram = GLProgramWrapper.createProgram(OESShader.VERTEX_SHADER, OESShader.FRAGMENT_SHADER);
 
         // 获取 Uniform 和 Attribute 变量的位置
@@ -43,8 +44,7 @@ public class OESRenderer implements IRenderer {
         aTextureRgbLocation = GLES20.glGetAttribLocation(shaderProgram, "vTexCoordinateRgb");
 
         // 生成纹理
-        GLES20.glGenTextures(genTexture.length, genTexture, 0);
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, genTexture[0]);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId);
 
         // 设置纹理参数
         GLES20.glTexParameterf(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);
@@ -54,7 +54,7 @@ public class OESRenderer implements IRenderer {
     }
 
     public void releaseTexture() {
-        GLES20.glDeleteTextures(genTexture.length, genTexture, 0);
+        GLES20.glDeleteTextures(1, new int[]{textureId}, 0);
     }
 
     private void draw() {
@@ -66,7 +66,7 @@ public class OESRenderer implements IRenderer {
         vertexArray.setVertexAttribPointer(aPositionLocation);
         // 绑定纹理
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, genTexture[0]);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId);
         GLES20.glUniform1i(uTextureLocation, 0);
 
         // 设置纹理坐标
@@ -108,11 +108,6 @@ public class OESRenderer implements IRenderer {
     public void destroy() {
         releaseTexture();
         eglWrapper.release();
-    }
-
-    @Override
-    public int getExternalTexture() {
-        return genTexture[0];
     }
 
     @Override
