@@ -1,0 +1,112 @@
+package com.stewiechen.texture.renderer.demo;
+
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.SurfaceTexture;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.MediaStore;
+import android.view.Surface;
+import android.view.TextureView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.constraintlayout.widget.ConstraintLayout;
+
+import com.stewiechen.texture.renderer.decoder.Decoder;
+import com.stewiechen.texture.renderer.decoder.IDecoderListener;
+import com.stewiechen.texture.renderer.decoder.impl.HwDecoder;
+
+public class MainActivity extends AppCompatActivity {
+
+    private static final String TAG = "MainActivity";
+
+    private static final int REQUEST_VIDEO_PICK = 1;
+
+    private Decoder decoder;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        TextureView textureView = (TextureView) findViewById(R.id.videoView);
+        textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override
+            public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
+                runOnUiThread(() -> openGalleryToPickVideo());
+            }
+
+            @Override
+            public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surface, int width, int height) {
+                if (decoder != null) {
+                    decoder.updateViewPort(width, height);
+                }
+            }
+
+            @Override
+            public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture surface) {
+                if (decoder != null) {
+                    decoder.destroy();
+                }
+                return false;
+            }
+
+            @Override
+            public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface) {
+
+            }
+        });
+    }
+
+    private void openGalleryToPickVideo() {
+        Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
+        intent.setType("video/*");
+        startActivityForResult(intent, REQUEST_VIDEO_PICK);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_VIDEO_PICK && resultCode == RESULT_OK && data != null) {
+            Uri selectedVideoUri = data.getData();
+            if (selectedVideoUri != null) {
+                String videoPath = getRealPathFromURI(selectedVideoUri);
+                if (videoPath != null) {
+                    TextureView textureView = findViewById(R.id.videoView);
+                    decoder = new HwDecoder(new Surface(textureView.getSurfaceTexture()));
+                    decoder.setDecoderListener(new IDecoderListener() {
+                        @Override
+                        public void onStart(int width, int height) {
+                            ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) textureView.getLayoutParams();
+                            if (width > height) {
+                                params.dimensionRatio = "16:9";
+                            } else {
+                                params.dimensionRatio = "9:16";
+                            }
+                            textureView.setLayoutParams(params);
+                        }
+                    });
+                    decoder.start(videoPath);
+                } else {
+                    Toast.makeText(this, "无法获取视频路径", Toast.LENGTH_SHORT).show();
+                }
+            }
+        }
+    }
+
+    private String getRealPathFromURI(Uri contentUri) {
+        String[] projection = {MediaStore.Video.Media.DATA};
+        Cursor cursor = getContentResolver().query(contentUri, projection, null, null, null);
+        if (cursor != null) {
+            int columnIndex = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA);
+            cursor.moveToFirst();
+            String path = cursor.getString(columnIndex);
+            cursor.close();
+            return path;
+        }
+        return null;
+    }
+}
