@@ -32,7 +32,7 @@ public class EGLWrapper {
         eglContext = EGL10.EGL_NO_CONTEXT;
     }
 
-    public void init(Surface surface) {
+    public void attach(Surface surface) {
         try {
             egl = (EGL10) EGLContext.getEGL();
             eglDisplay = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY);

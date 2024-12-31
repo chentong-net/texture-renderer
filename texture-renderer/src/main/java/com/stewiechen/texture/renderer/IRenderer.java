@@ -1,6 +1,12 @@
 package com.stewiechen.texture.renderer;
 
+import android.view.Surface;
+
 public interface IRenderer {
+
+    void attach(Surface surface);
+
+    boolean isAttach();
 
     void setTexture(int textureId);
 

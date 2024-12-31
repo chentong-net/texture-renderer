@@ -8,12 +8,10 @@ import android.view.Surface;
 
 import com.stewiechen.texture.renderer.IRenderer;
 import com.stewiechen.texture.renderer.common.Constant;
-import com.stewiechen.texture.renderer.impl.OESRenderer;
-
 
 public abstract class Decoder {
 
-    private static final String TAG = "AbsDecoder";
+    private static final String TAG = "Decoder";
 
     public static class HandlerHolder {
         public HandlerThread thread;
@@ -26,7 +24,7 @@ public abstract class Decoder {
     }
 
     protected Surface surface;
-    protected IRenderer render;
+    protected IRenderer renderer;
 
     protected final HandlerHolder renderThread = new HandlerHolder(null, null);
     protected final HandlerHolder decodeThread = new HandlerHolder(null, null);
@@ -38,8 +36,9 @@ public abstract class Decoder {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private IDecoderListener decoderListener;
 
-    public Decoder(Surface surface) {
+    public Decoder(Surface surface, IRenderer renderer) {
         this.surface = surface;
+        this.renderer = renderer;
     }
 
     protected abstract void doStart(String path);
@@ -49,7 +48,7 @@ public abstract class Decoder {
     public void start(String path) {
         if (startThread()) {
             renderThread.handler.post(() -> {
-                if (initRender()) {
+                if (initRenderer()) {
                     doStart(path);
                 } else {
                     onFailed(Constant.Error.CREATE_RENDER, "create render error");
@@ -77,8 +76,8 @@ public abstract class Decoder {
     }
 
     public void updateViewPort(int width, int height) {
-        if (render != null) {
-            render.updateViewPort(width, height);
+        if (renderer != null) {
+            renderer.updateViewPort(width, height);
         }
     }
 
@@ -88,14 +87,11 @@ public abstract class Decoder {
                 createThread(decodeThread, "decode_thread");
     }
 
-    protected boolean initRender() {
-        if (render == null) {
-            Log.i(TAG, "init render");
-            if (surface != null) {
-                render = new OESRenderer(surface);
-            }
+    protected boolean initRenderer() {
+        if (!renderer.isAttach()) {
+            renderer.attach(surface);
         }
-        return render != null;
+        return renderer.isAttach();
     }
 
     protected void destroyThread() {
