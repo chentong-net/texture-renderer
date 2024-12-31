@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 rootProject.name = "texture-renderer"
 include(":app")
 include(":texture-renderer")
+include(":ffmpeg-codec")
