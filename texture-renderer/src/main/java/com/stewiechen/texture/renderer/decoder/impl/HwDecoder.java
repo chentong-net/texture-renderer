@@ -25,11 +25,11 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
 
     private int videoWidth = 0;
     private int videoHeight = 0;
-    private boolean isRunning = false;
 
     private final int[] genTexture = new int[1];
 
     private final SpeedController speedController = new SpeedController();
+    private AudioPlayer audioPlayer;
 
     public HwDecoder(Surface surface, IRenderer renderer) {
         super(surface, renderer);
@@ -38,6 +38,20 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
     @Override
     protected void doStart(String path) {
         startPlay(path);
+        audioPlayer = new AudioPlayer(isLoop());
+        audioPlayer.start(path);
+    }
+
+    @Override
+    public void setLoop(boolean isLoop) {
+        super.setLoop(isLoop);
+        if (audioPlayer != null) audioPlayer.setLoop(isLoop);
+    }
+
+    @Override
+    public void stop() {
+        super.stop();
+        audioPlayer.stop();
     }
 
     @Override
@@ -121,7 +135,6 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
             mediaCodec.start();
             MediaCodec finalMediaCodec = mediaCodec;
             MediaExtractor finalExtractor = mediaExtractor;
-            isRunning = true;
             decodeThread.handler.post(() -> {
                 try {
                     startDecode(finalExtractor, finalMediaCodec);
@@ -247,7 +260,6 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
             } catch (Throwable e) {
                 Log.e(TAG, "release e=" + e, e);
             }
-            isRunning = false;
             onComplete();
             doDestroy();
         });
@@ -266,11 +278,5 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
     }
 
     @Override
-    public void destroy() {
-        if (isRunning) {
-            stop();
-        } else {
-            doDestroy();
-        }
-    }
+    public void destroy() {}
 }

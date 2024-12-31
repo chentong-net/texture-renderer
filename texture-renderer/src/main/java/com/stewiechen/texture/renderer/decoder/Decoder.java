@@ -95,7 +95,6 @@ public abstract class Decoder {
     }
 
     protected void destroyThread() {
-        Log.i(TAG, "destroy decode thread");
         if (renderThread.handler != null) {
             renderThread.handler.removeCallbacksAndMessages(null);
         }
@@ -103,7 +102,9 @@ public abstract class Decoder {
             decodeThread.handler.removeCallbacksAndMessages(null);
         }
         renderThread.thread = quitSafely(renderThread.thread);
+        Log.i(TAG, "destroy render thread");
         decodeThread.thread = quitSafely(decodeThread.thread);
+        Log.i(TAG, "destroy video thread");
         renderThread.handler = null;
         decodeThread.handler = null;
     }
