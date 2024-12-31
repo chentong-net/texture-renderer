@@ -33,6 +33,7 @@ android {
 
 dependencies {
     implementation(project(":texture-renderer"))
+    implementation(project(":ffmpeg-codec"))
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.activity)

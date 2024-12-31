@@ -16,6 +16,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
+import com.stewiechen.ffmpeg.codec.FFmpegDecoder;
 import com.stewiechen.texture.renderer.decoder.Decoder;
 import com.stewiechen.texture.renderer.decoder.IDecoderListener;
 import com.stewiechen.texture.renderer.decoder.impl.HwDecoder;
@@ -90,7 +91,7 @@ public class MainActivity extends AppCompatActivity {
                 String videoPath = getRealPathFromURI(selectedVideoUri);
                 if (videoPath != null) {
                     TextureView textureView = findViewById(R.id.videoView);
-                    decoder = new HwDecoder(new Surface(textureView.getSurfaceTexture()), new OESRenderer());
+                    decoder = new FFmpegDecoder(new Surface(textureView.getSurfaceTexture()), new OESRenderer());
                     decoder.setDecoderListener(new IDecoderListener() {
                         @Override
                         public void onStart(int width, int height) {
