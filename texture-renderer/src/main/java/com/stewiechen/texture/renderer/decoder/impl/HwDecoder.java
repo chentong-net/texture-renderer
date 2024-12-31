@@ -28,6 +28,8 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
 
     private final int[] genTexture = new int[1];
 
+    private final SpeedController speedController = new SpeedController();
+
     public HwDecoder(Surface surface) {
         super(surface);
     }
@@ -187,6 +189,7 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
                 boolean doRender = !outputDone;
                 if (doRender) {
                     // TODO: control rate
+                    speedController.sync(bufferInfo.presentationTimeUs);
                 }
 
                 // 第二个参数
@@ -210,6 +213,7 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
                     outputDone = false;
                     mediaCodec.flush();
                     frameIndex = 0;
+                    speedController.reset();
                 }
                 if (outputDone) {
                     release(mediaCodec, extractor);
@@ -237,6 +241,7 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
                     outputSurface.release();
                     outputSurface = null;
                 }
+                speedController.reset();
                 if (render != null) render.destroy();
             } catch (Throwable e) {
                 Log.e(TAG, "release e=" + e, e);
