@@ -8,6 +8,7 @@ import android.opengl.GLES20;
 import android.util.Log;
 import android.view.Surface;
 
+import com.stewiechen.texture.renderer.IRenderer;
 import com.stewiechen.texture.renderer.common.Constant;
 import com.stewiechen.texture.renderer.decoder.Decoder;
 import com.stewiechen.texture.renderer.util.MediaUtils;
@@ -30,8 +31,8 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
 
     private final SpeedController speedController = new SpeedController();
 
-    public HwDecoder(Surface surface) {
-        super(surface);
+    public HwDecoder(Surface surface, IRenderer renderer) {
+        super(surface, renderer);
     }
 
     @Override
@@ -52,9 +53,9 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
             try {
                 if (glSurfaceTexture != null) {
                     glSurfaceTexture.updateTexImage();
-                    if (render != null) {
-                        render.renderFrame();
-                        render.swapBuffers();
+                    if (renderer != null) {
+                        renderer.renderFrame();
+                        renderer.swapBuffers();
                     }
                 }
             } catch (Throwable e) {
@@ -91,13 +92,13 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
             videoHeight = format.getInteger(MediaFormat.KEY_HEIGHT);
             Log.i(TAG, "video size: " + videoWidth + " x " + videoHeight);
 
-            if (render != null) {
+            if (renderer != null) {
                 GLES20.glGenTextures(genTexture.length, genTexture, 0);
-                render.setTexture(genTexture[0]);
+                renderer.setTexture(genTexture[0]);
                 glSurfaceTexture = new SurfaceTexture(genTexture[0]);
                 glSurfaceTexture.setOnFrameAvailableListener(this);
                 glSurfaceTexture.setDefaultBufferSize(videoWidth, videoHeight);
-                render.clearFrame();
+                renderer.clearFrame();
                 glSurfaceTexture.updateTexImage();
             }
 
@@ -225,7 +226,7 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
 
     private void release(MediaCodec mediaCodec, MediaExtractor mediaExtractor) {
         renderThread.handler.post(() -> {
-            if (render != null) render.clearFrame();
+            if (renderer != null) renderer.clearFrame();
             try {
                 Log.i(TAG, "release");
                 if (mediaCodec != null) {
@@ -242,7 +243,7 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
                     outputSurface = null;
                 }
                 speedController.reset();
-                if (render != null) render.destroy();
+                if (renderer != null) renderer.destroy();
             } catch (Throwable e) {
                 Log.e(TAG, "release e=" + e, e);
             }
@@ -255,9 +256,9 @@ public class HwDecoder extends Decoder implements SurfaceTexture.OnFrameAvailabl
     private void doDestroy() {
         Log.i(TAG, "doDestroy");
         renderThread.handler.post(() -> {
-            if (render != null) {
-                render.destroy();
-                render = null;
+            if (renderer != null) {
+                renderer.destroy();
+                renderer = null;
             }
         });
         destroyThread();

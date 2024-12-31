@@ -14,6 +14,8 @@ public class OESRenderer implements IRenderer {
 
     private static final String TAG = "OESRenderer";
 
+    private boolean isAttach = false;
+
     private final GlFloatArray vertexArray = new GlFloatArray();
     private final GlFloatArray rgbArray = new GlFloatArray();
     private boolean surfaceSizeChanged = false;
@@ -26,8 +28,15 @@ public class OESRenderer implements IRenderer {
     private int aPositionLocation = 0;
     private int aTextureRgbLocation = 0;
 
-    public OESRenderer(Surface surface) {
-        eglWrapper.init(surface);
+    @Override
+    public void attach(Surface surface) {
+        eglWrapper.attach(surface);
+        isAttach = true;
+    }
+
+    @Override
+    public boolean isAttach() {
+        return isAttach;
     }
 
     /**
