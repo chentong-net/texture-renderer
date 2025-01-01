@@ -24,6 +24,8 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
     private int videoWidth = 0;
     private int videoHeight = 0;
 
+    private String videoPath;
+
     public FFmpegDecoder(Surface surface, IRenderer renderer) {
         super(surface, renderer);
     }
@@ -42,6 +44,7 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
 
     @Override
     protected void doStart(String path) {
+        videoPath = path;
         startPlay(path);
     }
 
@@ -116,6 +119,12 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
         nativeStart(path, surface);
     }
 
+    @Override
+    protected void onComplete() {
+        super.onComplete();
+        release();
+    }
+
     private void release() {
         renderThread.handler.post(() -> {
             if (renderer != null) renderer.clearFrame();
@@ -133,7 +142,6 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
             } catch (Throwable e) {
                 Log.e(TAG, "release e=" + e, e);
             }
-            onComplete();
             doDestroy();
         });
     }

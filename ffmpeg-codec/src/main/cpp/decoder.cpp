@@ -1,17 +1,10 @@
 #include "decoder.h"
 
-void Decoder::SetJNIEnv(JNIEnv *env, jobject thiz) {
-    this->java_env = env;
-    this->java_thiz = thiz;
+void Decoder::setListener(DecoderListener *listener) {
+    decoderListener = listener;
 }
 
-jmethodID Decoder::GetMethodID(const char *name, const char *sig) {
-    jclass clazz = java_env->GetObjectClass(java_thiz);
-    jmethodID java_method_id = java_env->GetMethodID(clazz, name, sig);
-    return java_method_id;
-}
-
-void Decoder::StartDecode(const char *path, ANativeWindow *nativeWindow) {
+void Decoder::startDecode(const char *path, ANativeWindow *nativeWindow) {
     long frame_index = 0;
 
     // step1: alloc format context
@@ -65,11 +58,11 @@ void Decoder::StartDecode(const char *path, ANativeWindow *nativeWindow) {
         if (av_packet->stream_index == videoIndex) {
             avcodec_send_packet(av_codec_context, av_packet);
             while (avcodec_receive_frame(av_codec_context, av_frame) == 0) {
-                java_method_id = this->GetMethodID("onDecode", "(J)V");
-                java_env->CallVoidMethod(java_thiz, java_method_id, frame_index);
-                if (frame_index == 0) {
-                    java_method_id = this->GetMethodID("onStart", "(II)V");
-                    java_env->CallVoidMethod(java_thiz, java_method_id, av_codec_context->width, av_codec_context->height);
+                if (decoderListener) {
+                    decoderListener->onDecode(frame_index);
+                    if (frame_index == 0) {
+                        decoderListener->onStart(av_codec_context->width, av_codec_context->height);
+                    }
                 }
                 frame_index++;
                 // Convert frame to RGBA
@@ -110,6 +103,7 @@ void Decoder::StartDecode(const char *path, ANativeWindow *nativeWindow) {
         }
         av_packet_unref(av_packet);
     }
-    java_method_id = this->GetMethodID("onComplete", "()V");
-    java_env->CallVoidMethod(java_thiz, java_method_id, frame_index);
+    if (decoderListener) {
+        decoderListener->onComplete();
+    }
 }
