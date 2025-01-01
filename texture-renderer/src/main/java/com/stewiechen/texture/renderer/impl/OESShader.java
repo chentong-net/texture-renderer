@@ -36,10 +36,11 @@ class OESShader {
             #extension GL_OES_EGL_image_external : require
             precision mediump float;
             uniform samplerExternalOES texture;
+            uniform float alpha;
             varying vec2 v_TexCoordinateRgb;
             void main () {
                 vec4 rgbColor = texture2D(texture, v_TexCoordinateRgb);
-                gl_FragColor = vec4(rgbColor.r, rgbColor.g, rgbColor.b, rgbColor.r);
+                gl_FragColor = vec4(rgbColor.r, rgbColor.g, rgbColor.b, alpha);
             }
             """;
 }

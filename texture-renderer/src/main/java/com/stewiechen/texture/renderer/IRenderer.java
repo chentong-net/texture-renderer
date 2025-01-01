@@ -10,6 +10,8 @@ public interface IRenderer {
 
     void setTexture(int textureId);
 
+    void setAlpha(float alpha);
+
     /**
      * 渲染上屏
      */

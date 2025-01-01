@@ -27,6 +27,9 @@ public class OESRenderer implements IRenderer {
     private int uTextureLocation = 0;
     private int aPositionLocation = 0;
     private int aTextureRgbLocation = 0;
+    private int uAlphaLocation = 0;
+
+    private float alpha = 1.0f;
 
     @Override
     public void attach(Surface surface) {
@@ -51,15 +54,26 @@ public class OESRenderer implements IRenderer {
         uTextureLocation = GLES20.glGetUniformLocation(shaderProgram, "texture");
         aPositionLocation = GLES20.glGetAttribLocation(shaderProgram, "vPosition");
         aTextureRgbLocation = GLES20.glGetAttribLocation(shaderProgram, "vTexCoordinateRgb");
+        uAlphaLocation = GLES20.glGetUniformLocation(shaderProgram, "alpha");
 
         // 生成纹理
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, textureId);
+
+        // 启用混合
+        GLES20.glEnable(GLES20.GL_BLEND);
+        // 设置混合函数，源颜色乘以源alpha，目标颜色乘以1减去源alpha
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
 
         // 设置纹理参数
         GLES20.glTexParameterf(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);
         GLES20.glTexParameterf(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+    }
+
+    @Override
+    public void setAlpha(float alpha) {
+        this.alpha = alpha;
     }
 
     public void releaseTexture() {
@@ -81,6 +95,8 @@ public class OESRenderer implements IRenderer {
         // 设置纹理坐标
         // rgb 通道坐标
         rgbArray.setVertexAttribPointer(aTextureRgbLocation);
+
+        GLES20.glUniform1f(uAlphaLocation, alpha);
 
         // draw
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
