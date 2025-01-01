@@ -26,7 +26,6 @@ private:
     AVFrame *av_frame = nullptr;
     SwsContext *sws_context = nullptr;
 
-    int64_t start_time = -1;
     DecoderListener *decoderListener;
 
 public:

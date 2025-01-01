@@ -6,6 +6,7 @@ void Decoder::setListener(DecoderListener *listener) {
 
 void Decoder::startDecode(const char *path) {
     long frame_index = 0;
+    int64_t start_time = -1;
 
     // step1: alloc format context
     av_format_context = avformat_alloc_context();
@@ -73,24 +74,23 @@ void Decoder::startDecode(const char *path) {
                 if (decoderListener) {
                     decoderListener->onRGBConvert(rgb_frame, av_codec_context->height);
                 }
-            }
 
-            // TODO: sync
-//            auto pts = rgb_frame->best_effort_timestamp;
-//            // s -> us
-//            pts = pts * av_q2d(av_format_context->streams[videoIndex]->time_base) * 1000 * 1000;
-//            int64_t elapsedTime;
-//            if (start_time < 0) {
-//                start_time = av_gettime();
-//                elapsedTime = 0;
-//            } else {
-//                elapsedTime = av_gettime() - start_time;
-//            }
-//
-//            int64_t diff = pts - elapsedTime;
-//            if (diff > 0) {
-//                av_usleep(diff);
-//            }
+                auto pts = av_frame->best_effort_timestamp;
+                // s -> us
+                pts = pts * av_q2d(av_format_context->streams[videoIndex]->time_base) * 1000 * 1000;
+                int64_t elapsedTime;
+                if (start_time < 0) {
+                    start_time = av_gettime();
+                    elapsedTime = 0;
+                } else {
+                    elapsedTime = av_gettime() - start_time;
+                }
+
+                int64_t diff = pts - elapsedTime;
+                if (diff > 0) {
+                    av_usleep(diff);
+                }
+            }
         }
         av_packet_unref(av_packet);
     }
