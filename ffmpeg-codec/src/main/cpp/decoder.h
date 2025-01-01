@@ -1,8 +1,6 @@
 #include <jni.h>
 #include <string>
 #include <iostream>
-#include <android/native_window.h>
-#include <android/native_window_jni.h>
 #include "decoder_listener.h"
 
 extern "C" {
@@ -32,7 +30,7 @@ private:
     DecoderListener *decoderListener;
 
 public:
-    void startDecode(const char *path, ANativeWindow *nativeWindow);
+    void startDecode(const char *path);
     void setListener(DecoderListener *listener);
 };
 

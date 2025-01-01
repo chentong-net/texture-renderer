@@ -4,7 +4,7 @@ void Decoder::setListener(DecoderListener *listener) {
     decoderListener = listener;
 }
 
-void Decoder::startDecode(const char *path, ANativeWindow *nativeWindow) {
+void Decoder::startDecode(const char *path) {
     long frame_index = 0;
 
     // step1: alloc format context
@@ -31,9 +31,9 @@ void Decoder::startDecode(const char *path, ANativeWindow *nativeWindow) {
     avcodec_open2(av_codec_context, av_codec, nullptr);
 
     // Prepare for rendering
-    ANativeWindow *window = nativeWindow;
-    ANativeWindow_setBuffersGeometry(window, av_codec_context->width, av_codec_context->height,
-                                     WINDOW_FORMAT_RGBA_8888);
+    if (decoderListener) {
+        decoderListener->onOpen(av_codec_context->width, av_codec_context->height);
+    }
 
     // Android Surface only supports RGBA
     AVFrame *rgb_frame = av_frame_alloc(); // display on surface
@@ -70,17 +70,8 @@ void Decoder::startDecode(const char *path, ANativeWindow *nativeWindow) {
                           av_codec_context->height, rgb_frame->data, rgb_frame->linesize);
 
                 // Render to Surface
-                ANativeWindow_Buffer windowBuffer;
-                if (ANativeWindow_lock(window, &windowBuffer, nullptr) == 0) {
-                    uint8_t *dst = (uint8_t *) windowBuffer.bits;
-                    int dstStride = windowBuffer.stride * 4;
-                    uint8_t *src = rgb_frame->data[0];
-                    int srcStride = rgb_frame->linesize[0];
-
-                    for (int h = 0; h < av_codec_context->height; h++) {
-                        memcpy(dst + h * dstStride, src + h * srcStride, srcStride);
-                    }
-                    ANativeWindow_unlockAndPost(window);
+                if (decoderListener) {
+                    decoderListener->onRGBConvert(rgb_frame, av_codec_context->height);
                 }
             }
 
