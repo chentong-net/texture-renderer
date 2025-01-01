@@ -42,6 +42,7 @@ void Decoder::StartDecode(const char *path, ANativeWindow *nativeWindow) {
     ANativeWindow_setBuffersGeometry(window, av_codec_context->width, av_codec_context->height,
                                      WINDOW_FORMAT_RGBA_8888);
 
+    // Android Surface only supports RGBA
     AVFrame *rgb_frame = av_frame_alloc(); // display on surface
     int num_bytes = av_image_get_buffer_size(AV_PIX_FMT_RGBA, av_codec_context->width,
                                              av_codec_context->height, 1);
