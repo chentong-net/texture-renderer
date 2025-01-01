@@ -3,6 +3,7 @@
 #include <iostream>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
+#include "decoder_listener.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -28,15 +29,11 @@ private:
     SwsContext *sws_context = nullptr;
 
     int64_t start_time = -1;
-
-    JNIEnv *java_env;
-    jobject java_thiz;
-
-    jmethodID GetMethodID(const char *name, const char *sig);
+    DecoderListener *decoderListener;
 
 public:
-    void SetJNIEnv(JNIEnv *env, jobject thiz);
-    void StartDecode(const char *path, ANativeWindow *nativeWindow);
+    void startDecode(const char *path, ANativeWindow *nativeWindow);
+    void setListener(DecoderListener *listener);
 };
 
 #endif //TEXTURE_RENDERER_DECODER_H

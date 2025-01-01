@@ -66,6 +66,7 @@ find_library(log-lib log)
 find_library(android-lib android)
 
 add_library(${CMAKE_PROJECT_NAME} SHARED
+        decoder_listener.h
         decoder.h
         decoder.cpp
         decoder_jni.cpp)
