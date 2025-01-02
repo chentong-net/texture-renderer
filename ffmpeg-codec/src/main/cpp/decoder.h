@@ -10,6 +10,8 @@ extern "C" {
 #include <libswscale/swscale.h>
 #include <libavutil/frame.h>
 #include <libavutil/time.h>
+#include <libavutil/opt.h>
+#include <libswresample/swresample.h>
 };
 
 #ifndef TEXTURE_RENDERER_DECODER_H
@@ -20,11 +22,14 @@ private:
     const char *TAG = "Decoder";
 
     AVFormatContext *av_format_context = nullptr;
-    const AVCodec *av_codec = nullptr;
-    AVCodecContext *av_codec_context = nullptr;
+    const AVCodec *video_codec = nullptr;
+    AVCodecContext *video_codec_context = nullptr;
+    const AVCodec *audio_codec = nullptr;
+    AVCodecContext *audio_codec_context = nullptr;
     AVPacket *av_packet = nullptr;
     AVFrame *av_frame = nullptr;
     SwsContext *sws_context = nullptr;
+    SwrContext *swr_context = nullptr;
 
     DecoderListener *decoderListener;
 

@@ -13,6 +13,8 @@ public:
     std::function<void(int, int)> onStart = [](int, int) {};
     std::function<void(long)> onDecode = [](long) {};
     std::function<void(AVFrame *, int)> onRGBConvert = [](AVFrame *, int) {};
+    std::function<void(int, int)> onAudioOpen = [](int, int) {};
+    std::function<void(uint8_t *, int)> onAudioFrame = [](uint8_t *, int) {};
     std::function<void()> onComplete = []() {};
 };
 
