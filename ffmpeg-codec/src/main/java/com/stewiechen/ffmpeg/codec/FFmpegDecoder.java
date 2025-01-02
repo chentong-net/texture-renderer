@@ -1,6 +1,10 @@
 package com.stewiechen.ffmpeg.codec;
 
 import android.graphics.SurfaceTexture;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.opengl.GLES20;
 import android.util.Log;
 import android.view.Surface;
@@ -117,6 +121,43 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
 
     private void startDecode(String path, Surface surface) {
         nativeStart(path, surface);
+    }
+
+    /**
+     * 创建一个 AudioTrack ，用于播放
+     *
+     * @param sampleRateInHz 采样率
+     * @param nb_channels    声道个数
+     */
+    public AudioTrack createAudioTrack(int sampleRateInHz, int nb_channels) {
+        // 固定格式的音频码流
+        // 采样率
+        // 采样率格式
+        int audioEncoding = AudioFormat.ENCODING_PCM_16BIT;
+        // 声道布局
+        int channelConfig;
+        // 根据声道个数，确定声道布局
+        if (nb_channels == 1) {
+            channelConfig = android.media.AudioFormat.CHANNEL_OUT_MONO;
+        } else if (nb_channels == 2) {
+            channelConfig = android.media.AudioFormat.CHANNEL_OUT_STEREO;
+        } else {
+            channelConfig = android.media.AudioFormat.CHANNEL_OUT_STEREO;
+        }
+
+        AudioAttributes audioAttributes = new AudioAttributes.Builder()
+                .setLegacyStreamType(AudioManager.STREAM_MUSIC)
+                .build();
+        AudioFormat audioFormat = new AudioFormat.Builder()
+                .setSampleRate(sampleRateInHz)
+                .setEncoding(audioEncoding)
+                .setChannelMask(channelConfig)
+                .build();
+
+        int bufferSizeInBytes = AudioTrack.getMinBufferSize(sampleRateInHz, channelConfig, audioEncoding);
+
+        return new AudioTrack(audioAttributes, audioFormat, bufferSizeInBytes,
+                AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE);
     }
 
     @Override
