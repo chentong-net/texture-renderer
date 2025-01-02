@@ -7,7 +7,7 @@ void Decoder::setListener(DecoderListener *listener) {
     decoderListener = listener;
 }
 
-void Decoder::startDecode(const char *path) {
+void Decoder::decodeVideo(const char *path) {
     long frame_index = 0;
     int64_t start_time = -1;
 
@@ -20,12 +20,10 @@ void Decoder::startDecode(const char *path) {
     // step3: find video stream index
     avformat_find_stream_info(av_format_context, nullptr);
     int videoIndex = -1;
-    int audioIndex = -1;
     for (int i = 0; i < av_format_context->nb_streams; i++) {
         if (av_format_context->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
             videoIndex = i;
-        } else if (av_format_context->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
-            audioIndex = i;
+            break;
         }
     }
 
@@ -36,15 +34,9 @@ void Decoder::startDecode(const char *path) {
     avcodec_parameters_to_context(video_codec_context, video_codec_params);
     avcodec_open2(video_codec_context, video_codec, nullptr);
 
-    auto audio_codec_params = av_format_context->streams[audioIndex]->codecpar;
-    audio_codec = avcodec_find_decoder(audio_codec_params->codec_id);
-    audio_codec_context = avcodec_alloc_context3(audio_codec);
-    avcodec_parameters_to_context(audio_codec_context, audio_codec_params);
-    avcodec_open2(audio_codec_context, audio_codec, nullptr);
-
     // Prepare for rendering
     if (decoderListener) {
-        decoderListener->onOpen(video_codec_context->width, video_codec_context->height);
+        decoderListener->onVideoOpen(video_codec_context->width, video_codec_context->height);
     }
 
     // Android Surface only supports RGBA
@@ -61,8 +53,84 @@ void Decoder::startDecode(const char *path) {
             video_codec_context->width, video_codec_context->height, AV_PIX_FMT_RGBA,
             SWS_BILINEAR, nullptr, nullptr, nullptr);
 
-    av_frame = av_frame_alloc();
-    av_packet = av_packet_alloc();
+    AVFrame *av_frame = av_frame_alloc();
+    AVPacket *av_packet = av_packet_alloc();
+
+    // step5: loop decode
+    while (av_read_frame(av_format_context, av_packet) >= 0) {
+        if (av_packet->stream_index == videoIndex) {
+            avcodec_send_packet(video_codec_context, av_packet);
+            while (avcodec_receive_frame(video_codec_context, av_frame) == 0) {
+                if (decoderListener) {
+                    decoderListener->onVideoFrame(frame_index);
+                    if (frame_index == 0) {
+                        decoderListener->onStart(video_codec_context->width,
+                                                 video_codec_context->height);
+                    }
+                }
+                frame_index++;
+                // Convert frame to RGBA
+                sws_scale(sws_context, av_frame->data, av_frame->linesize, 0,
+                          video_codec_context->height, rgb_frame->data, rgb_frame->linesize);
+
+                // Render to Surface
+                if (decoderListener) {
+                    decoderListener->onRGBConvert(rgb_frame, video_codec_context->height);
+                }
+
+                auto pts = av_frame->best_effort_timestamp;
+                // s -> us
+                pts = pts * av_q2d(av_format_context->streams[videoIndex]->time_base) * 1000 * 1000;
+                int64_t elapsedTime;
+                if (start_time < 0) {
+                    start_time = av_gettime();
+                    elapsedTime = 0;
+                } else {
+                    elapsedTime = av_gettime() - start_time;
+                }
+
+                int64_t diff = pts - elapsedTime;
+                if (diff > 0) {
+                    av_usleep(diff);
+                }
+            }
+        }
+        av_packet_unref(av_packet);
+    }
+    if (decoderListener) {
+        decoderListener->onComplete();
+    }
+}
+
+void Decoder::decodeAudio(const char *path) {
+
+    // step1: alloc format context
+    av_format_context = avformat_alloc_context();
+
+    // step2: open input file
+    avformat_open_input(&av_format_context, path, nullptr, nullptr);
+
+    // step3: find video stream index
+    avformat_find_stream_info(av_format_context, nullptr);
+    int videoIndex = -1;
+    int audioIndex = -1;
+    for (int i = 0; i < av_format_context->nb_streams; i++) {
+        if (av_format_context->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
+            audioIndex = i;
+            break;
+        }
+    }
+
+    // step4: find decoder and open
+    auto audio_codec_params = av_format_context->streams[audioIndex]->codecpar;
+    audio_codec = avcodec_find_decoder(audio_codec_params->codec_id);
+    audio_codec_context = avcodec_alloc_context3(audio_codec);
+    avcodec_parameters_to_context(audio_codec_context, audio_codec_params);
+    avcodec_open2(audio_codec_context, audio_codec, nullptr);
+
+    // Prepare for rendering
+    AVFrame *av_frame = av_frame_alloc();
+    AVPacket *av_packet = av_packet_alloc();
 
     // frame -> 16bit 44100 PCM 统一音频采样格式与采样率
     swr_context = swr_alloc();
@@ -95,43 +163,7 @@ void Decoder::startDecode(const char *path) {
 
     // step5: loop decode
     while (av_read_frame(av_format_context, av_packet) >= 0) {
-        if (av_packet->stream_index == videoIndex) {
-            avcodec_send_packet(video_codec_context, av_packet);
-            while (avcodec_receive_frame(video_codec_context, av_frame) == 0) {
-                if (decoderListener) {
-                    decoderListener->onDecode(frame_index);
-                    if (frame_index == 0) {
-                        decoderListener->onStart(video_codec_context->width,
-                                                 video_codec_context->height);
-                    }
-                }
-                frame_index++;
-                // Convert frame to RGBA
-                sws_scale(sws_context, av_frame->data, av_frame->linesize, 0,
-                          video_codec_context->height, rgb_frame->data, rgb_frame->linesize);
-
-                // Render to Surface
-                if (decoderListener) {
-                    decoderListener->onRGBConvert(rgb_frame, video_codec_context->height);
-                }
-
-                auto pts = av_frame->best_effort_timestamp;
-                // s -> us
-                pts = pts * av_q2d(av_format_context->streams[videoIndex]->time_base) * 1000 * 1000;
-                int64_t elapsedTime;
-                if (start_time < 0) {
-                    start_time = av_gettime();
-                    elapsedTime = 0;
-                } else {
-                    elapsedTime = av_gettime() - start_time;
-                }
-
-                int64_t diff = pts - elapsedTime;
-                if (diff > 0) {
-                    av_usleep(diff);
-                }
-            }
-        } else if (av_packet->stream_index == audioIndex) {
+        if (av_packet->stream_index == audioIndex) {
             // TODO: detail audio
             avcodec_send_packet(audio_codec_context, av_packet);
             // 一直返回-11

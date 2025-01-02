@@ -26,15 +26,14 @@ private:
     AVCodecContext *video_codec_context = nullptr;
     const AVCodec *audio_codec = nullptr;
     AVCodecContext *audio_codec_context = nullptr;
-    AVPacket *av_packet = nullptr;
-    AVFrame *av_frame = nullptr;
     SwsContext *sws_context = nullptr;
     SwrContext *swr_context = nullptr;
 
     DecoderListener *decoderListener;
 
 public:
-    void startDecode(const char *path);
+    void decodeVideo(const char *path);
+    void decodeAudio(const char *path);
     void setListener(DecoderListener *listener);
 };
 
