@@ -12,6 +12,7 @@ void Decoder::setAudioDecodeListener(AudioDecodeListener *listener) {
 
 Decoder::Decoder(const char *path) {
     data_source = path;
+    std::atomic_init(&audio_pts, 0);
 }
 
 void Decoder::decodeVideo() {
@@ -90,20 +91,21 @@ void Decoder::decodeVideo() {
                     video_decode_listener->onRGBConvert(rgb_frame, av_codec_context->height);
                 }
 
-                auto pts = av_frame->best_effort_timestamp;
-                // s -> us
+                // 获取视频帧的时间戳
+                int64_t pts = av_frame->best_effort_timestamp;
                 pts = pts * av_q2d(av_format_context->streams[video_index]->time_base) * 1000 * 1000;
-                int64_t elapsedTime;
-                if (start_time < 0) {
-                    start_time = av_gettime();
-                    elapsedTime = 0;
-                } else {
-                    elapsedTime = av_gettime() - start_time;
-                }
 
-                int64_t diff = pts - elapsedTime;
+                // 获取音频的时间戳
+                int64_t audio_pts_value = audio_pts.load();
+
+                // 计算视频帧与音频的时间差
+                int64_t diff = pts - audio_pts_value;
+
+                // 如果视频帧比音频快，延迟显示
                 if (diff > 0) {
                     av_usleep(diff);
+                } else if (diff < 0) { // 如果视频帧比音频慢，丢弃或加速显示
+                    continue;
                 }
             }
         }
@@ -185,6 +187,12 @@ void Decoder::decodeAudio() {
                 int out_buffer_size = av_samples_get_buffer_size(nullptr, DEFAULT_NB_CHANNELS, av_frame->nb_samples, out_sample_fmt, 1);
                 uint8_t *out_buffer = (uint8_t *) av_malloc(out_buffer_size);
                 swr_convert(swr_context, &out_buffer, av_frame->nb_samples, av_frame->data, av_frame->nb_samples);
+
+                // 更新音频的时间戳
+                int64_t pts = av_frame->best_effort_timestamp;
+                pts = pts * av_q2d(av_format_context->streams[audio_index]->time_base) * 1000 * 1000;
+                audio_pts.store(pts);
+
                 if (audio_decode_listener) {
                     audio_decode_listener->onAudioFrame(out_buffer, out_buffer_size);
                 }
