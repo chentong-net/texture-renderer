@@ -10,53 +10,59 @@ void Decoder::setAudioDecodeListener(AudioDecodeListener *listener) {
     audio_decode_listener = listener;
 }
 
-void Decoder::prepare(const char *path) {
-    // step1: alloc format context
-    av_format_context = avformat_alloc_context();
-
-    // step2: open input file
-    avformat_open_input(&av_format_context, path, nullptr, nullptr);
-
-    // step3: find video stream index
-    avformat_find_stream_info(av_format_context, nullptr);
+Decoder::Decoder(const char *path) {
+    data_source = path;
 }
 
 void Decoder::decodeVideo() {
     long frame_index = 0;
     int64_t start_time = -1;
 
-    int videoIndex = -1;
+    AVFormatContext *av_format_context;
+    // step1: alloc format context
+    av_format_context = avformat_alloc_context();
+
+    // step2: open input file
+    avformat_open_input(&av_format_context, data_source, nullptr, nullptr);
+
+    // step3: find video stream index
+    avformat_find_stream_info(av_format_context, nullptr);
+
+    int video_index = -1;
     for (int i = 0; i < av_format_context->nb_streams; i++) {
         if (av_format_context->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
-            videoIndex = i;
+            video_index = i;
             break;
         }
     }
 
+    const AVCodec *av_codec;
+    AVCodecContext *av_codec_context;
     // step4: find decoder and open
-    auto video_codec_params = av_format_context->streams[videoIndex]->codecpar;
-    video_codec = avcodec_find_decoder(video_codec_params->codec_id);
-    video_codec_context = avcodec_alloc_context3(video_codec);
-    avcodec_parameters_to_context(video_codec_context, video_codec_params);
-    avcodec_open2(video_codec_context, video_codec, nullptr);
+    auto video_codec_params = av_format_context->streams[video_index]->codecpar;
+    av_codec = avcodec_find_decoder(video_codec_params->codec_id);
+    av_codec_context = avcodec_alloc_context3(av_codec);
+    avcodec_parameters_to_context(av_codec_context, video_codec_params);
+    avcodec_open2(av_codec_context, av_codec, nullptr);
 
     // Prepare for rendering
     if (video_decode_listener) {
-        video_decode_listener->onVideoOpen(video_codec_context->width, video_codec_context->height);
+        video_decode_listener->onVideoOpen(av_codec_context->width, av_codec_context->height);
     }
 
     // Android Surface only supports RGBA
     AVFrame *rgb_frame = av_frame_alloc(); // display on surface
-    int num_bytes = av_image_get_buffer_size(AV_PIX_FMT_RGBA, video_codec_context->width,
-                                             video_codec_context->height, 1);
+    int num_bytes = av_image_get_buffer_size(AV_PIX_FMT_RGBA, av_codec_context->width,
+                                             av_codec_context->height, 1);
     auto *buffer = (uint8_t *) av_malloc(num_bytes * sizeof(uint8_t));
     av_image_fill_arrays(rgb_frame->data, rgb_frame->linesize, buffer, AV_PIX_FMT_RGBA,
-                         video_codec_context->width, video_codec_context->height, 1);
+                         av_codec_context->width, av_codec_context->height, 1);
 
     // Create SwsContext for frame conversion
+    SwsContext *sws_context;
     sws_context = sws_getContext(
-            video_codec_context->width, video_codec_context->height, video_codec_context->pix_fmt,
-            video_codec_context->width, video_codec_context->height, AV_PIX_FMT_RGBA,
+            av_codec_context->width, av_codec_context->height, av_codec_context->pix_fmt,
+            av_codec_context->width, av_codec_context->height, AV_PIX_FMT_RGBA,
             SWS_BILINEAR, nullptr, nullptr, nullptr);
 
     AVFrame *av_frame = av_frame_alloc();
@@ -64,29 +70,29 @@ void Decoder::decodeVideo() {
 
     // step5: loop decode
     while (av_read_frame(av_format_context, av_packet) >= 0) {
-        if (av_packet->stream_index == videoIndex) {
-            avcodec_send_packet(video_codec_context, av_packet);
-            while (avcodec_receive_frame(video_codec_context, av_frame) == 0) {
+        if (av_packet->stream_index == video_index) {
+            avcodec_send_packet(av_codec_context, av_packet);
+            while (avcodec_receive_frame(av_codec_context, av_frame) == 0) {
                 if (video_decode_listener) {
                     video_decode_listener->onVideoFrame(frame_index);
                     if (frame_index == 0) {
-                        video_decode_listener->onStart(video_codec_context->width,
-                                                       video_codec_context->height);
+                        video_decode_listener->onStart(av_codec_context->width,
+                                                       av_codec_context->height);
                     }
                 }
                 frame_index++;
                 // Convert frame to RGBA
                 sws_scale(sws_context, av_frame->data, av_frame->linesize, 0,
-                          video_codec_context->height, rgb_frame->data, rgb_frame->linesize);
+                          av_codec_context->height, rgb_frame->data, rgb_frame->linesize);
 
                 // Render to Surface
                 if (video_decode_listener) {
-                    video_decode_listener->onRGBConvert(rgb_frame, video_codec_context->height);
+                    video_decode_listener->onRGBConvert(rgb_frame, av_codec_context->height);
                 }
 
                 auto pts = av_frame->best_effort_timestamp;
                 // s -> us
-                pts = pts * av_q2d(av_format_context->streams[videoIndex]->time_base) * 1000 * 1000;
+                pts = pts * av_q2d(av_format_context->streams[video_index]->time_base) * 1000 * 1000;
                 int64_t elapsedTime;
                 if (start_time < 0) {
                     start_time = av_gettime();
@@ -111,40 +117,53 @@ void Decoder::decodeVideo() {
 void Decoder::decodeAudio() {
     long start_time = -1;
 
-    int audioIndex = -1;
+    AVFormatContext *av_format_context;
+    // step1: alloc format context
+    av_format_context = avformat_alloc_context();
+
+    // step2: open input file
+    avformat_open_input(&av_format_context, data_source, nullptr, nullptr);
+
+    // step3: find video stream index
+    avformat_find_stream_info(av_format_context, nullptr);
+
+    int audio_index = -1;
     for (int i = 0; i < av_format_context->nb_streams; i++) {
         if (av_format_context->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
-            audioIndex = i;
+            audio_index = i;
             break;
         }
     }
 
+    const AVCodec *av_codec;
+    AVCodecContext *av_codec_context;
     // step4: find decoder and open
-    auto audio_codec_params = av_format_context->streams[audioIndex]->codecpar;
-    audio_codec = avcodec_find_decoder(audio_codec_params->codec_id);
-    audio_codec_context = avcodec_alloc_context3(audio_codec);
-    avcodec_parameters_to_context(audio_codec_context, audio_codec_params);
-    avcodec_open2(audio_codec_context, audio_codec, nullptr);
+    auto audio_codec_params = av_format_context->streams[audio_index]->codecpar;
+    av_codec = avcodec_find_decoder(audio_codec_params->codec_id);
+    av_codec_context = avcodec_alloc_context3(av_codec);
+    avcodec_parameters_to_context(av_codec_context, audio_codec_params);
+    avcodec_open2(av_codec_context, av_codec, nullptr);
 
     // Prepare for rendering
     AVFrame *av_frame = av_frame_alloc();
     AVPacket *av_packet = av_packet_alloc();
 
     // frame -> 16bit 44100 PCM 统一音频采样格式与采样率
+    SwrContext *swr_context;
     swr_context = swr_alloc();
     // 重采样设置参数
     // 输入采样率格式
-    enum AVSampleFormat in_sample_fmt = audio_codec_context->sample_fmt;
+    enum AVSampleFormat in_sample_fmt = av_codec_context->sample_fmt;
     // 输出采样率格式16bit PCM
     enum AVSampleFormat out_sample_fmt = AV_SAMPLE_FMT_S16;
     // 输入采样率
-    int in_sample_rate = audio_codec_context->sample_rate;
+    int in_sample_rate = av_codec_context->sample_rate;
     // 输出采样率
-    int out_sample_rate = audio_codec_context->sample_rate;
+    int out_sample_rate = av_codec_context->sample_rate;
     // 获取输入的声道布局
     // 根据声道个数获取默认的声道布局（2个声道，默认立体声）
     // av_get_default_channel_layout(pCodeCtx->channels);
-    AVChannelLayout in_ch_layout = audio_codec_context->ch_layout;
+    AVChannelLayout in_ch_layout = av_codec_context->ch_layout;
     // 输出的声道布局
     AVChannelLayout out_ch_layout;
     av_channel_layout_default(&out_ch_layout, DEFAULT_NB_CHANNELS);
@@ -160,9 +179,9 @@ void Decoder::decodeAudio() {
 
     // step5: loop decode
     while (av_read_frame(av_format_context, av_packet) >= 0) {
-        if (av_packet->stream_index == audioIndex) {
-            avcodec_send_packet(audio_codec_context, av_packet);
-            while (avcodec_receive_frame(audio_codec_context, av_frame) == 0) {
+        if (av_packet->stream_index == audio_index) {
+            avcodec_send_packet(av_codec_context, av_packet);
+            while (avcodec_receive_frame(av_codec_context, av_frame) == 0) {
                 int out_buffer_size = av_samples_get_buffer_size(nullptr, DEFAULT_NB_CHANNELS, av_frame->nb_samples, out_sample_fmt, 1);
                 uint8_t *out_buffer = (uint8_t *) av_malloc(out_buffer_size);
                 swr_convert(swr_context, &out_buffer, av_frame->nb_samples, av_frame->data, av_frame->nb_samples);

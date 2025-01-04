@@ -24,7 +24,8 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
     thizRef = env->NewGlobalRef(thiz);
 
     env->GetJavaVM(&gJvm);
-    std::thread video_thread([&c_path]() {
+    auto decoder = new Decoder(c_path);
+    std::thread video_thread([&c_path, &decoder]() {
         JNIEnv *env;
         gJvm->GetEnv((void**)&env, JNI_VERSION_1_6);
         gJvm->AttachCurrentThread(&env, nullptr);
@@ -74,14 +75,12 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
             env->CallVoidMethod(thizRef, java_method_id, frame_index);
         };
 
-        auto decoder = new Decoder;
         decoder->setVideoDecodeListener(decoderListener);
-        decoder->prepare(c_path);
         decoder->decodeVideo();
         ANativeWindow_release(nativeWindow);
     });
 
-    std::thread audio_thread([&c_path]() {
+    std::thread audio_thread([&c_path, &decoder]() {
         JNIEnv *env;
         gJvm->GetEnv((void**)&env, JNI_VERSION_1_6);
         gJvm->AttachCurrentThread(&env, nullptr);
@@ -128,9 +127,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
         };
 
-        auto decoder = new Decoder;
         decoder->setAudioDecodeListener(decoderListener);
-        decoder->prepare(c_path);
         decoder->decodeAudio();
     });
 
