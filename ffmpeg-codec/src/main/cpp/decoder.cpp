@@ -2,8 +2,12 @@
 
 #define DEFAULT_NB_CHANNELS 2
 
-void Decoder::setListener(DecoderListener *listener) {
-    decoderListener = listener;
+void Decoder::setVideoDecodeListener(VideoDecodeListener *listener) {
+    video_decode_listener = listener;
+}
+
+void Decoder::setAudioDecodeListener(AudioDecodeListener *listener) {
+    audio_decode_listener = listener;
 }
 
 void Decoder::decodeVideo(const char *path) {
@@ -34,8 +38,8 @@ void Decoder::decodeVideo(const char *path) {
     avcodec_open2(video_codec_context, video_codec, nullptr);
 
     // Prepare for rendering
-    if (decoderListener) {
-        decoderListener->onVideoOpen(video_codec_context->width, video_codec_context->height);
+    if (video_decode_listener) {
+        video_decode_listener->onVideoOpen(video_codec_context->width, video_codec_context->height);
     }
 
     // Android Surface only supports RGBA
@@ -60,11 +64,11 @@ void Decoder::decodeVideo(const char *path) {
         if (av_packet->stream_index == videoIndex) {
             avcodec_send_packet(video_codec_context, av_packet);
             while (avcodec_receive_frame(video_codec_context, av_frame) == 0) {
-                if (decoderListener) {
-                    decoderListener->onVideoFrame(frame_index);
+                if (video_decode_listener) {
+                    video_decode_listener->onVideoFrame(frame_index);
                     if (frame_index == 0) {
-                        decoderListener->onStart(video_codec_context->width,
-                                                 video_codec_context->height);
+                        video_decode_listener->onStart(video_codec_context->width,
+                                                       video_codec_context->height);
                     }
                 }
                 frame_index++;
@@ -73,8 +77,8 @@ void Decoder::decodeVideo(const char *path) {
                           video_codec_context->height, rgb_frame->data, rgb_frame->linesize);
 
                 // Render to Surface
-                if (decoderListener) {
-                    decoderListener->onRGBConvert(rgb_frame, video_codec_context->height);
+                if (video_decode_listener) {
+                    video_decode_listener->onRGBConvert(rgb_frame, video_codec_context->height);
                 }
 
                 auto pts = av_frame->best_effort_timestamp;
@@ -96,8 +100,8 @@ void Decoder::decodeVideo(const char *path) {
         }
         av_packet_unref(av_packet);
     }
-    if (decoderListener) {
-        decoderListener->onComplete();
+    if (video_decode_listener) {
+        video_decode_listener->onComplete();
     }
 }
 
@@ -155,8 +159,8 @@ void Decoder::decodeAudio(const char *path) {
                         &in_ch_layout, in_sample_fmt, in_sample_rate,
                         0, nullptr);
     swr_init(swr_context);
-    if (decoderListener) {
-        decoderListener->onAudioOpen(out_sample_rate, DEFAULT_NB_CHANNELS);
+    if (audio_decode_listener) {
+        audio_decode_listener->onAudioOpen(out_sample_rate, DEFAULT_NB_CHANNELS);
     }
 
     // step5: loop decode
@@ -167,14 +171,11 @@ void Decoder::decodeAudio(const char *path) {
                 int out_buffer_size = av_samples_get_buffer_size(nullptr, DEFAULT_NB_CHANNELS, av_frame->nb_samples, out_sample_fmt, 1);
                 uint8_t *out_buffer = (uint8_t *) av_malloc(out_buffer_size);
                 swr_convert(swr_context, &out_buffer, av_frame->nb_samples, av_frame->data, av_frame->nb_samples);
-                if (decoderListener) {
-                    decoderListener->onAudioFrame(out_buffer, out_buffer_size);
+                if (audio_decode_listener) {
+                    audio_decode_listener->onAudioFrame(out_buffer, out_buffer_size);
                 }
             }
         }
         av_packet_unref(av_packet);
-    }
-    if (decoderListener) {
-        decoderListener->onComplete();
     }
 }

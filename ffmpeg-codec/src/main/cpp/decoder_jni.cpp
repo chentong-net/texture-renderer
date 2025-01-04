@@ -31,7 +31,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
         ANativeWindow *nativeWindow = ANativeWindow_fromSurface(env, surfaceRef);
 
-        auto *decoderListener = new DecoderListener;
+        auto *decoderListener = new VideoDecodeListener;
         decoderListener->onVideoOpen = [&nativeWindow](int width, int height) {
             LOGD("onVideoOpen");
             ANativeWindow_setBuffersGeometry(nativeWindow, width, height,
@@ -75,7 +75,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
         };
 
         auto decoder = new Decoder;
-        decoder->setListener(decoderListener);
+        decoder->setVideoDecodeListener(decoderListener);
         decoder->decodeVideo(c_path);
         ANativeWindow_release(nativeWindow);
     });
@@ -88,7 +88,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
         jmethodID write_method_id;
         jobject audio_track;
 
-        auto *decoderListener = new DecoderListener;
+        auto *decoderListener = new AudioDecodeListener;
         decoderListener->onAudioOpen = [&env, &write_method_id, &audio_track](
                 int out_sample_rate,
                 int nb_channels) {
@@ -128,7 +128,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
         };
 
         auto decoder = new Decoder;
-        decoder->setListener(decoderListener);
+        decoder->setAudioDecodeListener(decoderListener);
         decoder->decodeAudio(c_path);
     });
 
