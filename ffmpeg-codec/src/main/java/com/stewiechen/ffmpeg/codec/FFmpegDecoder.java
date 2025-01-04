@@ -25,16 +25,11 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
     private SurfaceTexture glSurfaceTexture;
     private final int[] genTexture = new int[1];
 
-    private int videoWidth = 0;
-    private int videoHeight = 0;
-
-    private String videoPath;
-
     public FFmpegDecoder(Surface surface, IRenderer renderer) {
         super(surface, renderer);
     }
 
-    public native void nativeStart(String path, Surface surface);
+    private native void nativeStart(String path, Surface surface);
 
     @Override
     protected void onDestroy() {
@@ -48,7 +43,6 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
 
     @Override
     protected void doStart(String path) {
-        videoPath = path;
         startPlay(path);
     }
 
@@ -87,36 +81,23 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
     }
 
     private void startPlay(String path) {
-        try {
-            if (renderer != null) {
-                GLES20.glGenTextures(genTexture.length, genTexture, 0);
-                renderer.setTexture(genTexture[0]);
-                glSurfaceTexture = new SurfaceTexture(genTexture[0]);
-                glSurfaceTexture.setOnFrameAvailableListener(this);
-                glSurfaceTexture.setDefaultBufferSize(videoWidth, videoHeight);
-                renderer.clearFrame();
-                glSurfaceTexture.updateTexImage();
+        if (renderer != null) {
+            GLES20.glGenTextures(genTexture.length, genTexture, 0);
+            renderer.setTexture(genTexture[0]);
+            glSurfaceTexture = new SurfaceTexture(genTexture[0]);
+            glSurfaceTexture.setOnFrameAvailableListener(this);
+            renderer.clearFrame();
+            glSurfaceTexture.updateTexImage();
+        }
+
+        decodeThread.handler.post(() -> {
+            try {
+                startDecode(path, new Surface(glSurfaceTexture));
+            } catch (Throwable e) {
+                Log.e(TAG, "Codec exception e: " + e.getMessage(), e);
+                onFailed(Constant.Error.DECODE, "decode error: " + e.getMessage());
             }
-
-        } catch (Throwable e) {
-            Log.e(TAG, "MediaExtractor exception: " + e.getMessage(), e);
-            onFailed(Constant.Error.EXTRACTOR, e.getMessage());
-            return;
-        }
-
-        try {
-            decodeThread.handler.post(() -> {
-                try {
-                    startDecode(path, new Surface(glSurfaceTexture));
-                } catch (Throwable e) {
-                    Log.e(TAG, "MediaCodec exception e: " + e.getMessage(), e);
-                    onFailed(Constant.Error.DECODE, "decode error: " + e.getMessage());
-                }
-            });
-        } catch (Throwable e) {
-            Log.e(TAG, "MediaCodec configure exception e: " + e.getMessage(), e);
-            onFailed(Constant.Error.DECODE, "decode error: " + e.getMessage());
-        }
+        });
     }
 
     private void startDecode(String path, Surface surface) {
@@ -129,7 +110,7 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
      * @param sampleRateInHz 采样率
      * @param nb_channels    声道个数
      */
-    public AudioTrack createAudioTrack(int sampleRateInHz, int nb_channels) {
+    private AudioTrack createAudioTrack(int sampleRateInHz, int nb_channels) {
         // 固定格式的音频码流
         // 采样率
         // 采样率格式
