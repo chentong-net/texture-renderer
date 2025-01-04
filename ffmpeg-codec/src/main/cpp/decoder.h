@@ -33,8 +33,9 @@ private:
     AudioDecodeListener *audio_decode_listener;
 
 public:
-    void decodeVideo(const char *path);
-    void decodeAudio(const char *path);
+    void prepare(const char *path);
+    void decodeVideo();
+    void decodeAudio();
     void setVideoDecodeListener(VideoDecodeListener *listener);
     void setAudioDecodeListener(AudioDecodeListener *listener);
 };

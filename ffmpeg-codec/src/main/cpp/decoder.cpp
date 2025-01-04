@@ -10,10 +10,7 @@ void Decoder::setAudioDecodeListener(AudioDecodeListener *listener) {
     audio_decode_listener = listener;
 }
 
-void Decoder::decodeVideo(const char *path) {
-    long frame_index = 0;
-    int64_t start_time = -1;
-
+void Decoder::prepare(const char *path) {
     // step1: alloc format context
     av_format_context = avformat_alloc_context();
 
@@ -22,6 +19,12 @@ void Decoder::decodeVideo(const char *path) {
 
     // step3: find video stream index
     avformat_find_stream_info(av_format_context, nullptr);
+}
+
+void Decoder::decodeVideo() {
+    long frame_index = 0;
+    int64_t start_time = -1;
+
     int videoIndex = -1;
     for (int i = 0; i < av_format_context->nb_streams; i++) {
         if (av_format_context->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
@@ -105,17 +108,9 @@ void Decoder::decodeVideo(const char *path) {
     }
 }
 
-void Decoder::decodeAudio(const char *path) {
+void Decoder::decodeAudio() {
     long start_time = -1;
 
-    // step1: alloc format context
-    av_format_context = avformat_alloc_context();
-
-    // step2: open input file
-    avformat_open_input(&av_format_context, path, nullptr, nullptr);
-
-    // step3: find video stream index
-    avformat_find_stream_info(av_format_context, nullptr);
     int audioIndex = -1;
     for (int i = 0; i < av_format_context->nb_streams; i++) {
         if (av_format_context->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
