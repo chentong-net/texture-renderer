@@ -22,6 +22,7 @@ private:
     const char *data_source;
     VideoDecodeListener *video_decode_listener = nullptr;
     AudioDecodeListener *audio_decode_listener = nullptr;
+    std::atomic<int64_t> audio_pts;
 
 public:
     explicit Decoder(const char *path);
