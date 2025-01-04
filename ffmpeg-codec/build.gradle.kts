@@ -14,6 +14,7 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags("")
+                abiFilters("arm64-v8a")
             }
         }
     }
