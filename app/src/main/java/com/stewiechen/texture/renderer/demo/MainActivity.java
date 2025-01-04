@@ -96,10 +96,10 @@ public class MainActivity extends AppCompatActivity {
                         @Override
                         public void onStart(int width, int height) {
                             ConstraintLayout.LayoutParams params = (ConstraintLayout.LayoutParams) textureView.getLayoutParams();
-                            if (width > height) {
-                                params.dimensionRatio = "16:9";
+                            if (width > 0 && height > 0) {
+                                params.dimensionRatio = width + ":" + height;
                             } else {
-                                params.dimensionRatio = "9:16";
+                                params.dimensionRatio = "16:9";
                             }
                             textureView.setLayoutParams(params);
                         }
