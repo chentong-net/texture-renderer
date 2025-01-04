@@ -19,21 +19,12 @@ extern "C" {
 
 class Decoder {
 private:
-    const char *TAG = "Decoder";
-
-    AVFormatContext *av_format_context = nullptr;
-    const AVCodec *video_codec = nullptr;
-    AVCodecContext *video_codec_context = nullptr;
-    const AVCodec *audio_codec = nullptr;
-    AVCodecContext *audio_codec_context = nullptr;
-    SwsContext *sws_context = nullptr;
-    SwrContext *swr_context = nullptr;
-
-    VideoDecodeListener *video_decode_listener;
-    AudioDecodeListener *audio_decode_listener;
+    const char *data_source;
+    VideoDecodeListener *video_decode_listener = nullptr;
+    AudioDecodeListener *audio_decode_listener = nullptr;
 
 public:
-    void prepare(const char *path);
+    explicit Decoder(const char *path);
     void decodeVideo();
     void decodeAudio();
     void setVideoDecodeListener(VideoDecodeListener *listener);
