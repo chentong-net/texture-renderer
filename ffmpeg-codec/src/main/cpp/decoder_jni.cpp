@@ -76,7 +76,8 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
         auto decoder = new Decoder;
         decoder->setVideoDecodeListener(decoderListener);
-        decoder->decodeVideo(c_path);
+        decoder->prepare(c_path);
+        decoder->decodeVideo();
         ANativeWindow_release(nativeWindow);
     });
 
@@ -129,7 +130,8 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
         auto decoder = new Decoder;
         decoder->setAudioDecodeListener(decoderListener);
-        decoder->decodeAudio(c_path);
+        decoder->prepare(c_path);
+        decoder->decodeAudio();
     });
 
     audio_thread.join();
