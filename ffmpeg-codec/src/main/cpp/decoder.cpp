@@ -1,6 +1,5 @@
 #include "decoder.h"
 
-#define MAX_AUDIO_FRME_SIZE  2 * 44100
 #define DEFAULT_NB_CHANNELS 2
 
 void Decoder::setListener(DecoderListener *listener) {
@@ -103,6 +102,7 @@ void Decoder::decodeVideo(const char *path) {
 }
 
 void Decoder::decodeAudio(const char *path) {
+    long start_time = -1;
 
     // step1: alloc format context
     av_format_context = avformat_alloc_context();
@@ -112,7 +112,6 @@ void Decoder::decodeAudio(const char *path) {
 
     // step3: find video stream index
     avformat_find_stream_info(av_format_context, nullptr);
-    int videoIndex = -1;
     int audioIndex = -1;
     for (int i = 0; i < av_format_context->nb_streams; i++) {
         if (av_format_context->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
@@ -142,7 +141,7 @@ void Decoder::decodeAudio(const char *path) {
     // 输入采样率
     int in_sample_rate = audio_codec_context->sample_rate;
     // 输出采样率
-    int out_sample_rate = 44100;
+    int out_sample_rate = audio_codec_context->sample_rate;
     // 获取输入的声道布局
     // 根据声道个数获取默认的声道布局（2个声道，默认立体声）
     // av_get_default_channel_layout(pCodeCtx->channels);
@@ -156,7 +155,6 @@ void Decoder::decodeAudio(const char *path) {
                         &in_ch_layout, in_sample_fmt, in_sample_rate,
                         0, nullptr);
     swr_init(swr_context);
-    uint8_t *out_buffer = (uint8_t *) av_malloc(MAX_AUDIO_FRME_SIZE);
     if (decoderListener) {
         decoderListener->onAudioOpen(out_sample_rate, DEFAULT_NB_CHANNELS);
     }
@@ -164,13 +162,11 @@ void Decoder::decodeAudio(const char *path) {
     // step5: loop decode
     while (av_read_frame(av_format_context, av_packet) >= 0) {
         if (av_packet->stream_index == audioIndex) {
-            // TODO: detail audio
             avcodec_send_packet(audio_codec_context, av_packet);
-            // 一直返回-11
             while (avcodec_receive_frame(audio_codec_context, av_frame) == 0) {
-                swr_convert(swr_context, &out_buffer, MAX_AUDIO_FRME_SIZE, av_frame->data, av_frame->nb_samples);
-                //获取sample的size
                 int out_buffer_size = av_samples_get_buffer_size(nullptr, DEFAULT_NB_CHANNELS, av_frame->nb_samples, out_sample_fmt, 1);
+                uint8_t *out_buffer = (uint8_t *) av_malloc(out_buffer_size);
+                swr_convert(swr_context, &out_buffer, av_frame->nb_samples, av_frame->data, av_frame->nb_samples);
                 if (decoderListener) {
                     decoderListener->onAudioFrame(out_buffer, out_buffer_size);
                 }
