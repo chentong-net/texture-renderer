@@ -29,12 +29,14 @@ private:
     SwsContext *sws_context = nullptr;
     SwrContext *swr_context = nullptr;
 
-    DecoderListener *decoderListener;
+    VideoDecodeListener *video_decode_listener;
+    AudioDecodeListener *audio_decode_listener;
 
 public:
     void decodeVideo(const char *path);
     void decodeAudio(const char *path);
-    void setListener(DecoderListener *listener);
+    void setVideoDecodeListener(VideoDecodeListener *listener);
+    void setAudioDecodeListener(AudioDecodeListener *listener);
 };
 
 #endif //TEXTURE_RENDERER_DECODER_H
