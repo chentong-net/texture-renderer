@@ -51,21 +51,6 @@ void Decoder::decodeVideo() {
         video_decode_listener->onVideoOpen(av_codec_context->width, av_codec_context->height);
     }
 
-    // Android Surface only supports RGBA
-    AVFrame *rgb_frame = av_frame_alloc(); // display on surface
-    int num_bytes = av_image_get_buffer_size(AV_PIX_FMT_RGBA, av_codec_context->width,
-                                             av_codec_context->height, 1);
-    auto *buffer = (uint8_t *) av_malloc(num_bytes * sizeof(uint8_t));
-    av_image_fill_arrays(rgb_frame->data, rgb_frame->linesize, buffer, AV_PIX_FMT_RGBA,
-                         av_codec_context->width, av_codec_context->height, 1);
-
-    // Create SwsContext for frame conversion
-    SwsContext *sws_context;
-    sws_context = sws_getContext(
-            av_codec_context->width, av_codec_context->height, av_codec_context->pix_fmt,
-            av_codec_context->width, av_codec_context->height, AV_PIX_FMT_RGBA,
-            SWS_BILINEAR, nullptr, nullptr, nullptr);
-
     AVFrame *av_frame = av_frame_alloc();
     AVPacket *av_packet = av_packet_alloc();
 
@@ -74,26 +59,18 @@ void Decoder::decodeVideo() {
         if (av_packet->stream_index == video_index) {
             avcodec_send_packet(av_codec_context, av_packet);
             while (avcodec_receive_frame(av_codec_context, av_frame) == 0) {
-                if (video_decode_listener) {
-                    video_decode_listener->onVideoFrame(frame_index);
-                    if (frame_index == 0) {
-                        video_decode_listener->onStart(av_codec_context->width,
-                                                       av_codec_context->height);
-                    }
-                }
-                frame_index++;
-                // Convert frame to RGBA
-                sws_scale(sws_context, av_frame->data, av_frame->linesize, 0,
-                          av_codec_context->height, rgb_frame->data, rgb_frame->linesize);
-
                 // Render to Surface
                 if (video_decode_listener) {
-                    video_decode_listener->onRGBConvert(rgb_frame, av_codec_context->height);
+                    video_decode_listener->onVideoFrame(av_frame, av_codec_context->width,
+                                                        av_codec_context->height,
+                                                        av_codec_context->pix_fmt, frame_index);
                 }
+                frame_index++;
 
                 // 获取视频帧的时间戳
                 int64_t pts = av_frame->best_effort_timestamp;
-                pts = pts * av_q2d(av_format_context->streams[video_index]->time_base) * 1000 * 1000;
+                pts = pts * av_q2d(av_format_context->streams[video_index]->time_base) * 1000 *
+                      1000;
 
                 // 获取音频的时间戳
                 int64_t audio_pts_value = audio_pts.load();
@@ -111,14 +88,9 @@ void Decoder::decodeVideo() {
         }
         av_packet_unref(av_packet);
     }
-    if (video_decode_listener) {
-        video_decode_listener->onComplete();
-    }
 }
 
 void Decoder::decodeAudio() {
-    long start_time = -1;
-
     AVFormatContext *av_format_context;
     // step1: alloc format context
     av_format_context = avformat_alloc_context();
@@ -184,13 +156,17 @@ void Decoder::decodeAudio() {
         if (av_packet->stream_index == audio_index) {
             avcodec_send_packet(av_codec_context, av_packet);
             while (avcodec_receive_frame(av_codec_context, av_frame) == 0) {
-                int out_buffer_size = av_samples_get_buffer_size(nullptr, DEFAULT_NB_CHANNELS, av_frame->nb_samples, out_sample_fmt, 1);
-                uint8_t *out_buffer = (uint8_t *) av_malloc(out_buffer_size);
-                swr_convert(swr_context, &out_buffer, av_frame->nb_samples, av_frame->data, av_frame->nb_samples);
+                int out_buffer_size = av_samples_get_buffer_size(nullptr, DEFAULT_NB_CHANNELS,
+                                                                 av_frame->nb_samples,
+                                                                 out_sample_fmt, 1);
+                auto *out_buffer = (uint8_t *) av_malloc(out_buffer_size);
+                swr_convert(swr_context, &out_buffer, av_frame->nb_samples, av_frame->data,
+                            av_frame->nb_samples);
 
                 // 更新音频的时间戳
                 int64_t pts = av_frame->best_effort_timestamp;
-                pts = pts * av_q2d(av_format_context->streams[audio_index]->time_base) * 1000 * 1000;
+                pts = pts * av_q2d(av_format_context->streams[audio_index]->time_base) * 1000 *
+                      1000;
                 audio_pts.store(pts);
 
                 if (audio_decode_listener) {

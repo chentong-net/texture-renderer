@@ -11,8 +11,6 @@
 #define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, TAG, __VA_ARGS__)
 
 JavaVM* gJvm;
-jobject surfaceRef;
-jobject thizRef;
 
 extern "C"
 JNIEXPORT void JNICALL
@@ -20,12 +18,12 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
                                                            jobject surface) {
     const char *c_path = env->GetStringUTFChars(path, nullptr);
 
-    surfaceRef = env->NewGlobalRef(surface);
-    thizRef = env->NewGlobalRef(thiz);
+    jobject surfaceRef = env->NewGlobalRef(surface);
+    jobject thizRef = env->NewGlobalRef(thiz);
 
     env->GetJavaVM(&gJvm);
     auto decoder = new Decoder(c_path);
-    std::thread video_thread([&c_path, &decoder]() {
+    std::thread video_thread([&decoder, &surfaceRef, &thizRef]() {
         JNIEnv *env;
         gJvm->GetEnv((void**)&env, JNI_VERSION_1_6);
         gJvm->AttachCurrentThread(&env, nullptr);
@@ -39,37 +37,44 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
                                              WINDOW_FORMAT_RGBA_8888);
         };
 
-        decoderListener->onRGBConvert = [&nativeWindow](AVFrame *av_frame, int height) {
-            LOGD("onRGBConvert");
+        decoderListener->onVideoFrame = [&nativeWindow, &env, &thizRef](AVFrame *av_frame, int width, int height, AVPixelFormat pix_fmt, long frame_index) {
+            if (frame_index == 0) {
+                LOGD("onStart");
+                jclass cls = env->GetObjectClass(thizRef);
+                jmethodID java_method_id = env->GetMethodID(cls, "onStart", "(II)V");
+                env->CallVoidMethod(thizRef, java_method_id, width, height);
+            }
+
+            LOGD("onVideoFrame");
+            SwsContext *sws_context;
+            sws_context = sws_getContext(
+                    width, height, pix_fmt,
+                    width, height, AV_PIX_FMT_RGBA,
+                    SWS_BILINEAR, nullptr, nullptr, nullptr);
+
+            AVFrame *rgb_frame = av_frame_alloc();
+            int num_bytes = av_image_get_buffer_size(AV_PIX_FMT_RGBA, width,
+                                                     height, 1);
+            auto *buffer = (uint8_t *) av_malloc(num_bytes * sizeof(uint8_t));
+            av_image_fill_arrays(rgb_frame->data, rgb_frame->linesize, buffer, AV_PIX_FMT_RGBA,
+                                 width, height, 1);
+
+            sws_scale(sws_context, av_frame->data, av_frame->linesize, 0,
+                      height, rgb_frame->data, rgb_frame->linesize);
+
             ANativeWindow_Buffer windowBuffer;
             if (ANativeWindow_lock(nativeWindow, &windowBuffer, nullptr) == 0) {
-                uint8_t *dst = (uint8_t *) windowBuffer.bits;
+                auto *dst = (uint8_t *) windowBuffer.bits;
                 int dstStride = windowBuffer.stride * 4;
-                uint8_t *src = av_frame->data[0];
-                int srcStride = av_frame->linesize[0];
+                uint8_t *src = rgb_frame->data[0];
+                int srcStride = rgb_frame->linesize[0];
                 for (int h = 0; h < height; h++) {
                     memcpy(dst + h * dstStride, src + h * srcStride, srcStride);
                 }
                 ANativeWindow_unlockAndPost(nativeWindow);
             }
-        };
+            av_frame_free(&rgb_frame);
 
-        decoderListener->onStart = [&env](int width, int height) {
-            LOGD("onStart");
-            jclass cls = env->GetObjectClass(thizRef);
-            jmethodID java_method_id = env->GetMethodID(cls, "onStart", "(II)V");
-            env->CallVoidMethod(thizRef, java_method_id, width, height);
-        };
-
-        decoderListener->onComplete = [&env]() {
-            LOGD("onComplete");
-            jclass cls = env->GetObjectClass(thizRef);
-            jmethodID java_method_id = env->GetMethodID(cls, "onComplete", "()V");
-            env->CallVoidMethod(thizRef, java_method_id);
-        };
-
-        decoderListener->onVideoFrame = [&env](long frame_index) {
-            LOGD("onVideoFrame");
             jclass cls = env->GetObjectClass(thizRef);
             jmethodID java_method_id = env->GetMethodID(cls, "onDecode", "(J)V");
             env->CallVoidMethod(thizRef, java_method_id, frame_index);
@@ -80,7 +85,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
         ANativeWindow_release(nativeWindow);
     });
 
-    std::thread audio_thread([&c_path, &decoder]() {
+    std::thread audio_thread([&decoder, &thizRef]() {
         JNIEnv *env;
         gJvm->GetEnv((void**)&env, JNI_VERSION_1_6);
         gJvm->AttachCurrentThread(&env, nullptr);
@@ -89,7 +94,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
         jobject audio_track;
 
         auto *decoderListener = new AudioDecodeListener;
-        decoderListener->onAudioOpen = [&env, &write_method_id, &audio_track](
+        decoderListener->onAudioOpen = [&env, &write_method_id, &audio_track, &thizRef](
                 int out_sample_rate,
                 int nb_channels) {
             jclass cls = env->GetObjectClass(thizRef);
@@ -134,5 +139,12 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
     audio_thread.join();
     video_thread.join();
 
+    LOGD("onComplete");
+    jclass cls = env->GetObjectClass(thiz);
+    jmethodID java_method_id = env->GetMethodID(cls, "onComplete", "()V");
+    env->CallVoidMethod(thiz, java_method_id);
+
+    env->DeleteGlobalRef(surfaceRef);
+    env->DeleteGlobalRef(thizRef);
     env->ReleaseStringUTFChars(path, c_path);
 }
