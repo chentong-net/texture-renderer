@@ -6,11 +6,9 @@
 #include <android/log.h>
 #include "decoder.h"
 
-#define TAG "NativeFFmpegDecoder" // 自定义日志标签
+#define TAG "NativeFFmpegDecoder"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, TAG, __VA_ARGS__)
-
-JavaVM* gJvm;
 
 extern "C"
 JNIEXPORT void JNICALL
@@ -20,13 +18,14 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
     jobject surfaceRef = env->NewGlobalRef(surface);
     jobject thizRef = env->NewGlobalRef(thiz);
+    JavaVM* jvm;
 
-    env->GetJavaVM(&gJvm);
+    env->GetJavaVM(&jvm);
     auto decoder = new Decoder(c_path);
-    std::thread video_thread([&decoder, &surfaceRef, &thizRef]() {
+    std::thread video_thread([&decoder, &surfaceRef, &thizRef, &jvm]() {
         JNIEnv *env;
-        gJvm->GetEnv((void**)&env, JNI_VERSION_1_6);
-        gJvm->AttachCurrentThread(&env, nullptr);
+        jvm->GetEnv((void**)&env, JNI_VERSION_1_6);
+        jvm->AttachCurrentThread(&env, nullptr);
 
         ANativeWindow *nativeWindow = ANativeWindow_fromSurface(env, surfaceRef);
 
@@ -85,10 +84,10 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
         ANativeWindow_release(nativeWindow);
     });
 
-    std::thread audio_thread([&decoder, &thizRef]() {
+    std::thread audio_thread([&decoder, &thizRef, &jvm]() {
         JNIEnv *env;
-        gJvm->GetEnv((void**)&env, JNI_VERSION_1_6);
-        gJvm->AttachCurrentThread(&env, nullptr);
+        jvm->GetEnv((void**)&env, JNI_VERSION_1_6);
+        jvm->AttachCurrentThread(&env, nullptr);
 
         jmethodID write_method_id;
         jobject audio_track;
