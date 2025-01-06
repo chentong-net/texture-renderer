@@ -18,13 +18,13 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
     jobject surfaceRef = env->NewGlobalRef(surface);
     jobject thizRef = env->NewGlobalRef(thiz);
-    JavaVM* jvm;
+    JavaVM *jvm;
 
     env->GetJavaVM(&jvm);
     auto decoder = new Decoder(c_path);
     std::thread video_thread([&decoder, &surfaceRef, &thizRef, &jvm]() {
         JNIEnv *env;
-        jvm->GetEnv((void**)&env, JNI_VERSION_1_6);
+        jvm->GetEnv((void **) &env, JNI_VERSION_1_6);
         jvm->AttachCurrentThread(&env, nullptr);
 
         ANativeWindow *nativeWindow = ANativeWindow_fromSurface(env, surfaceRef);
@@ -36,12 +36,15 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
                                              WINDOW_FORMAT_RGBA_8888);
         };
 
-        decoderListener->onVideoFrame = [&nativeWindow, &env, &thizRef](AVFrame *av_frame, int width, int height, AVPixelFormat pix_fmt, long frame_index) {
+        decoderListener->onVideoFrame = [&nativeWindow, &env, &thizRef](AVFrame *av_frame,
+                                                                        int width, int height,
+                                                                        AVPixelFormat pix_fmt,
+                                                                        long frame_index, int rotate) {
             if (frame_index == 0) {
                 LOGD("onStart");
                 jclass cls = env->GetObjectClass(thizRef);
-                jmethodID java_method_id = env->GetMethodID(cls, "onStart", "(II)V");
-                env->CallVoidMethod(thizRef, java_method_id, width, height);
+                jmethodID java_method_id = env->GetMethodID(cls, "onStart", "(III)V");
+                env->CallVoidMethod(thizRef, java_method_id, width, height, rotate);
             }
 
             LOGD("onVideoFrame");
@@ -86,7 +89,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
     std::thread audio_thread([&decoder, &thizRef, &jvm]() {
         JNIEnv *env;
-        jvm->GetEnv((void**)&env, JNI_VERSION_1_6);
+        jvm->GetEnv((void **) &env, JNI_VERSION_1_6);
         jvm->AttachCurrentThread(&env, nullptr);
 
         jmethodID write_method_id;

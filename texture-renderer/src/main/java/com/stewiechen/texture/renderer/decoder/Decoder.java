@@ -13,6 +13,11 @@ public abstract class Decoder {
 
     private static final String TAG = "Decoder";
 
+    protected static final int ROTATE_0 = 0;
+    protected static final int ROTATE_90 = 90;
+    protected static final int ROTATE_180 = 180;
+    protected static final int ROTATE_270 = 270;
+
     public static class HandlerHolder {
         public HandlerThread thread;
         public Handler handler;
@@ -113,6 +118,25 @@ public abstract class Decoder {
         Log.i(TAG, "onStart");
         if (decoderListener != null) {
             mainHandler.post(() -> decoderListener.onStart(width, height));
+        }
+    }
+
+    protected void onStart(int width, int height, int rotate) {
+        Log.i(TAG, "onStart");
+        if (decoderListener != null) {
+            // renderer.setRotation(rotate);
+            switch (rotate) {
+                case ROTATE_180:
+                case ROTATE_0: {
+                    mainHandler.post(() -> decoderListener.onStart(width, height));
+                    break;
+                }
+                case ROTATE_270:
+                case ROTATE_90: {
+                    mainHandler.post(() -> decoderListener.onStart(height, width));
+                    break;
+                }
+            }
         }
     }
 

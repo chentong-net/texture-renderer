@@ -11,6 +11,7 @@ extern "C" {
 #include <libavutil/frame.h>
 #include <libavutil/time.h>
 #include <libavutil/opt.h>
+#include <libavutil/display.h>
 #include <libswresample/swresample.h>
 };
 

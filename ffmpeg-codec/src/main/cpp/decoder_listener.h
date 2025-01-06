@@ -10,7 +10,7 @@ extern "C" {
 class VideoDecodeListener {
 public:
     std::function<void(int, int)> onVideoOpen = [](int, int) {};
-    std::function<void(AVFrame *, int, int, AVPixelFormat, long)> onVideoFrame = [](AVFrame *, int, int, AVPixelFormat, long) {};;
+    std::function<void(AVFrame *, int, int, AVPixelFormat, long, int)> onVideoFrame = [](AVFrame *, int, int, AVPixelFormat, long, int) {};;
 };
 
 class AudioDecodeListener {

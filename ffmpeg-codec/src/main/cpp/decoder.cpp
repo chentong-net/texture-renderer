@@ -2,6 +2,22 @@
 
 #define DEFAULT_NB_CHANNELS 2
 
+int get_video_rotation(AVStream *video_stream) {
+    int rotation = 0;
+    AVDictionaryEntry *rotate_tag = av_dict_get(video_stream->metadata, "rotate", nullptr, 0);
+    if (rotate_tag && rotate_tag->value) {
+        rotation = atoi(rotate_tag->value);
+    } else {
+        // 如果没有 rotate 标签，检查 displaymatrix
+        uint8_t *displaymatrix = av_stream_get_side_data(video_stream, AV_PKT_DATA_DISPLAYMATRIX,
+                                                         nullptr);
+        if (displaymatrix) {
+            rotation = av_display_rotation_get((const int32_t *) displaymatrix);
+        }
+    }
+    return rotation;
+}
+
 void Decoder::setVideoDecodeListener(VideoDecodeListener *listener) {
     video_decode_listener = listener;
 }
@@ -17,7 +33,6 @@ Decoder::Decoder(const char *path) {
 
 void Decoder::decodeVideo() {
     long frame_index = 0;
-    int64_t start_time = -1;
 
     AVFormatContext *av_format_context;
     // step1: alloc format context
@@ -54,6 +69,8 @@ void Decoder::decodeVideo() {
     AVFrame *av_frame = av_frame_alloc();
     AVPacket *av_packet = av_packet_alloc();
 
+    int rotate = get_video_rotation(av_format_context->streams[video_index]);
+
     // step5: loop decode
     while (av_read_frame(av_format_context, av_packet) >= 0) {
         if (av_packet->stream_index == video_index) {
@@ -63,7 +80,8 @@ void Decoder::decodeVideo() {
                 if (video_decode_listener) {
                     video_decode_listener->onVideoFrame(av_frame, av_codec_context->width,
                                                         av_codec_context->height,
-                                                        av_codec_context->pix_fmt, frame_index);
+                                                        av_codec_context->pix_fmt, frame_index,
+                                                        rotate);
                 }
                 frame_index++;
 
