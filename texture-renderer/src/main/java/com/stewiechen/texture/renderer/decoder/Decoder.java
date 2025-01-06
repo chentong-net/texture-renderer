@@ -124,7 +124,7 @@ public abstract class Decoder {
     protected void onStart(int width, int height, int rotate) {
         Log.i(TAG, "onStart");
         if (decoderListener != null) {
-            // renderer.setRotation(rotate);
+            renderer.setRotation(rotate);
             switch (rotate) {
                 case ROTATE_180:
                 case ROTATE_0: {

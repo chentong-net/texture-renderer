@@ -30,6 +30,7 @@ public class OESRenderer implements IRenderer {
     private int uAlphaLocation = 0;
 
     private float alpha = 1.0f;
+    private int rotation = 0;
 
     @Override
     public void attach(Surface surface) {
@@ -76,13 +77,18 @@ public class OESRenderer implements IRenderer {
         this.alpha = alpha;
     }
 
+    @Override
+    public void setRotation(int rotation) {
+        this.rotation = rotation;
+    }
+
     public void releaseTexture() {
         GLES20.glDeleteTextures(1, new int[]{textureId}, 0);
     }
 
     private void draw() {
         vertexArray.setArray(OESShader.VERTEX_COORDINATE);
-        rgbArray.setArray(OESShader.TEXTURE_COORDINATE);
+        rgbArray.setArray(textureCoordinate());
 
         GLES20.glUseProgram(shaderProgram);
         // 设置顶点坐标
@@ -146,5 +152,48 @@ public class OESRenderer implements IRenderer {
     @Override
     public void swapBuffers() {
         eglWrapper.swapBuffers();
+    }
+
+    private float[] textureCoordinate() {
+        float[] p1 = {0f, 0f};
+        float[] p2 = {0f, 1f};
+        float[] p3 = {1f, 0f};
+        float[] p4 = {1f, 1f};
+
+        // 由于OpenGL绘制是绘制三角形，并取三角形顶点，那么，我们就要按照画三角形的方式设计纹理坐标
+        // 简而言之，要让四个顶点呈对角线连接
+        // 并且，以{p1, p2, p3, p4}为例，如果旋转90度，那么由N -> Z，画的方向反过来
+        return switch (rotation) {
+            case -90 -> new float[]{
+                    p2[0], p2[1],
+                    p4[0], p4[1],
+                    p1[0], p1[1],
+                    p3[0], p3[1]
+            };
+            case 90 -> new float[]{
+                    p3[0], p3[1],
+                    p1[0], p1[1],
+                    p4[0], p4[1],
+                    p2[0], p2[1]
+            };
+            case 180 -> new float[]{
+                    p2[0], p2[1],
+                    p1[0], p1[1],
+                    p4[0], p3[1],
+                    p3[0], p3[1]
+            };
+            case 270 -> new float[]{
+                    p1[0], p1[1],
+                    p3[0], p3[1],
+                    p2[0], p2[1],
+                    p4[0], p4[1]
+            };
+            default -> new float[]{
+                    p1[0], p1[1],
+                    p2[0], p2[1],
+                    p3[0], p3[1],
+                    p4[0], p4[1]
+            };
+        };
     }
 }

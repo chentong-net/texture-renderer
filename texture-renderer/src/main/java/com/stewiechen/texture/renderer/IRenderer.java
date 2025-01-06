@@ -12,6 +12,8 @@ public interface IRenderer {
 
     void setAlpha(float alpha);
 
+    void setRotation(int rotation);
+
     /**
      * 渲染上屏
      */
