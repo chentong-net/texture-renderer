@@ -29,6 +29,7 @@ void Decoder::setAudioDecodeListener(AudioDecodeListener *listener) {
 Decoder::Decoder(const char *path) {
     data_source = path;
     std::atomic_init(&audio_pts, 0);
+    stop_flag = false;
 }
 
 void Decoder::decodeVideo() {
@@ -72,7 +73,7 @@ void Decoder::decodeVideo() {
     int rotate = get_video_rotation(av_format_context->streams[video_index]);
 
     // step5: loop decode
-    while (av_read_frame(av_format_context, av_packet) >= 0) {
+    while (av_read_frame(av_format_context, av_packet) >= 0 && !stop_flag) {
         if (av_packet->stream_index == video_index) {
             avcodec_send_packet(av_codec_context, av_packet);
             while (avcodec_receive_frame(av_codec_context, av_frame) == 0) {
@@ -170,7 +171,7 @@ void Decoder::decodeAudio() {
     }
 
     // step5: loop decode
-    while (av_read_frame(av_format_context, av_packet) >= 0) {
+    while (av_read_frame(av_format_context, av_packet) >= 0 && !stop_flag) {
         if (av_packet->stream_index == audio_index) {
             avcodec_send_packet(av_codec_context, av_packet);
             while (avcodec_receive_frame(av_codec_context, av_frame) == 0) {
@@ -194,4 +195,8 @@ void Decoder::decodeAudio() {
         }
         av_packet_unref(av_packet);
     }
+}
+
+void Decoder::stop() {
+    stop_flag = true;
 }

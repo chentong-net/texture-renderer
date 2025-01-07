@@ -24,6 +24,7 @@ private:
     VideoDecodeListener *video_decode_listener = nullptr;
     AudioDecodeListener *audio_decode_listener = nullptr;
     std::atomic<int64_t> audio_pts;
+    bool stop_flag = false;
 
 public:
     explicit Decoder(const char *path);
@@ -31,6 +32,7 @@ public:
     void decodeAudio();
     void setVideoDecodeListener(VideoDecodeListener *listener);
     void setAudioDecodeListener(AudioDecodeListener *listener);
+    void stop();
 };
 
 #endif //TEXTURE_RENDERER_DECODER_H

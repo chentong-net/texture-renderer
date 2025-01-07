@@ -25,11 +25,15 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
     private SurfaceTexture glSurfaceTexture;
     private final int[] genTexture = new int[1];
 
+    private long decoderPtr = 0;
+
     public FFmpegDecoder(Surface surface, IRenderer renderer) {
         super(surface, renderer);
     }
 
     private native void nativeStart(String path, Surface surface);
+
+    private native void nativeStop(long decoderPtr);
 
     @Override
     protected void onDestroy() {
@@ -43,6 +47,7 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
 
     @Override
     protected void doStart(String path) {
+        stopFlag = false;
         startPlay(path);
     }
 
@@ -54,6 +59,7 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
     @Override
     public void stop() {
         super.stop();
+        nativeStop(decoderPtr);
     }
 
     @Override
@@ -182,5 +188,8 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
 
     @Override
     public void destroy() {
+        stopFlag = true;
+        decoderPtr = 0;
+        nativeStop(decoderPtr);
     }
 }

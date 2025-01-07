@@ -22,6 +22,9 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
     env->GetJavaVM(&jvm);
     auto decoder = new Decoder(c_path);
+    jclass jc = env->GetObjectClass(thiz);
+    jfieldID jf = env->GetFieldID(jc, "decoderPtr", "J");
+    env->SetLongField(thiz, jf, (jlong) decoder);
     std::thread video_thread([&decoder, &surfaceRef, &thizRef, &jvm]() {
         JNIEnv *env;
         jvm->GetEnv((void **) &env, JNI_VERSION_1_6);
@@ -39,7 +42,8 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
         decoderListener->onVideoFrame = [&nativeWindow, &env, &thizRef](AVFrame *av_frame,
                                                                         int width, int height,
                                                                         AVPixelFormat pix_fmt,
-                                                                        long frame_index, int rotate) {
+                                                                        long frame_index,
+                                                                        int rotate) {
             if (frame_index == 0) {
                 LOGD("onStart");
                 jclass cls = env->GetObjectClass(thizRef);
@@ -149,4 +153,14 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
     env->DeleteGlobalRef(surfaceRef);
     env->DeleteGlobalRef(thizRef);
     env->ReleaseStringUTFChars(path, c_path);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStop(JNIEnv *env, jobject thiz,
+                                                          jlong decoder_ptr) {
+    if (decoder_ptr != 0) {
+        auto decoder = (Decoder *) decoder_ptr;
+        decoder->stop();
+    }
 }
