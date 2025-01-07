@@ -86,6 +86,12 @@ public abstract class Decoder {
         }
     }
 
+    public void setAlpha(float alpha) {
+        if (renderer != null) {
+            renderer.setAlpha(alpha);
+        }
+    }
+
     protected boolean startThread() {
         Log.i(TAG, "start thread");
         return createThread(renderThread, "render_thread") &&
@@ -124,8 +130,9 @@ public abstract class Decoder {
     protected void onStart(int width, int height, int rotate) {
         Log.i(TAG, "onStart");
         if (decoderListener != null) {
-            renderer.setRotation(rotate);
-            switch (rotate) {
+            // 画面是旋转的，想要正过来就要在反方向旋转相同角度
+            renderer.setRotation(-rotate);
+            switch (Math.abs(rotate)) {
                 case ROTATE_180:
                 case ROTATE_0: {
                     mainHandler.post(() -> decoderListener.onStart(width, height));

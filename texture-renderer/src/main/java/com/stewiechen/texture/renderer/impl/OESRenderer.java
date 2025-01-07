@@ -6,6 +6,7 @@ import android.view.Surface;
 
 import com.stewiechen.texture.renderer.IRenderer;
 import com.stewiechen.texture.renderer.common.GlFloatArray;
+import com.stewiechen.texture.renderer.common.Point2D;
 import com.stewiechen.texture.renderer.common.RGBA;
 import com.stewiechen.texture.renderer.wrapper.EGLWrapper;
 import com.stewiechen.texture.renderer.wrapper.GLProgramWrapper;
@@ -110,8 +111,8 @@ public class OESRenderer implements IRenderer {
 
     @Override
     public void renderFrame() {
-        // 设置清屏颜色为黑色（RGBA：0.0f, 0.0f, 0.0f, 0.0f）
-        GLES20.glClearColor(RGBA.BLACK.r, RGBA.BLACK.g, RGBA.BLACK.b, RGBA.BLACK.a);
+        // 设置清屏颜色为黑色
+        GLES20.glClearColor(RGBA.BLACK.r(), RGBA.BLACK.g(), RGBA.BLACK.b(), RGBA.BLACK.a());
 
         // 清除颜色缓冲区，准备绘制新的帧
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
@@ -131,7 +132,7 @@ public class OESRenderer implements IRenderer {
 
     @Override
     public void clearFrame() {
-        GLES20.glClearColor(RGBA.BLACK.r, RGBA.BLACK.g, RGBA.BLACK.b, RGBA.BLACK.a);
+        GLES20.glClearColor(RGBA.BLACK.r(), RGBA.BLACK.g(), RGBA.BLACK.b(), RGBA.BLACK.a());
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         swapBuffers();
     }
@@ -155,44 +156,50 @@ public class OESRenderer implements IRenderer {
     }
 
     private float[] textureCoordinate() {
-        float[] p1 = {0f, 0f};
-        float[] p2 = {0f, 1f};
-        float[] p3 = {1f, 0f};
-        float[] p4 = {1f, 1f};
+        Point2D p1 = new Point2D(0f, 0f);
+        Point2D p2 = new Point2D(0f, 1f);
+        Point2D p3 = new Point2D(1f, 0f);
+        Point2D p4 = new Point2D(1f, 1f);
 
         // 由于OpenGL绘制是绘制三角形，并取三角形顶点，那么，我们就要按照画三角形的方式设计纹理坐标
         // 简而言之，要让四个顶点呈对角线连接
         // 并且，以{p1, p2, p3, p4}为例，如果旋转90度，那么由N -> Z，画的方向反过来
         return switch (rotation) {
             case -90 -> new float[]{
-                    p2[0], p2[1],
-                    p4[0], p4[1],
-                    p1[0], p1[1],
-                    p3[0], p3[1]
+                    p3.x(), p3.y(),
+                    p1.x(), p1.y(),
+                    p4.x(), p4.y(),
+                    p2.x(), p2.y()
             };
             case 90 -> new float[]{
-                    p3[0], p3[1],
-                    p1[0], p1[1],
-                    p4[0], p4[1],
-                    p2[0], p2[1]
+                    p2.x(), p2.y(),
+                    p4.x(), p4.y(),
+                    p1.x(), p1.y(),
+                    p3.x(), p3.y()
             };
-            case 180 -> new float[]{
-                    p2[0], p2[1],
-                    p1[0], p1[1],
-                    p4[0], p3[1],
-                    p3[0], p3[1]
+            case -180, 180 -> new float[]{
+                    p2.x(), p2.y(),
+                    p1.x(), p1.y(),
+                    p4.x(), p4.y(),
+                    p3.x(), p3.y()
+            };
+            case -270 -> new float[]{
+                    p4.x(), p4.y(),
+                    p2.x(), p2.y(),
+                    p3.x(), p3.y(),
+                    p1.x(), p1.y()
             };
             case 270 -> new float[]{
-                    p1[0], p1[1],
-                    p3[0], p3[1],
-                    p2[0], p2[1],
-                    p4[0], p4[1]
+                    p1.x(), p1.y(),
+                    p3.x(), p3.y(),
+                    p2.x(), p2.y(),
+                    p4.x(), p4.y()
             };
             default -> new float[]{
-                    p1[0], p1[1],
-                    p2[0], p2[1],
-                    p3[0], p3[1],
-                    p4[0], p4[1]
+                    p1.x(), p1.y(),
+                    p2.x(), p2.y(),
+                    p3.x(), p3.y(),
+                    p4.x(), p4.y()
             };
         };
     }
