@@ -8,7 +8,11 @@ public interface IRenderer {
 
     boolean isAttach();
 
-    void setTexture(int textureId);
+    default void setTexture(int textureId) {
+    }
+
+    default void inYUV(int width, int height, byte[] yData, byte[] uData, byte[] vData) {
+    }
 
     void setAlpha(float alpha);
 
@@ -24,9 +28,16 @@ public interface IRenderer {
     /**
      * 显示区域大小变化
      */
-    void updateViewPort(int width, int height);
+    void updateViewport(int width, int height);
 
     void destroy();
 
     void swapBuffers();
+
+    /**
+     * 获取渲染器类型
+     *
+     * @return 0: OESRenderer 1: YUVRenderer
+     */
+    int getType();
 }

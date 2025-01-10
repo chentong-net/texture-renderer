@@ -1,4 +1,4 @@
-package com.stewiechen.texture.renderer.impl;
+package com.stewiechen.texture.renderer.impl.oes;
 
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
@@ -6,6 +6,7 @@ import android.view.Surface;
 
 import com.stewiechen.texture.renderer.IRenderer;
 import com.stewiechen.texture.renderer.common.GlFloatArray;
+import com.stewiechen.texture.renderer.common.Logger;
 import com.stewiechen.texture.renderer.common.Point2D;
 import com.stewiechen.texture.renderer.common.RGBA;
 import com.stewiechen.texture.renderer.wrapper.EGLWrapper;
@@ -14,6 +15,8 @@ import com.stewiechen.texture.renderer.wrapper.GLProgramWrapper;
 public class OESRenderer implements IRenderer {
 
     private static final String TAG = "OESRenderer";
+
+    private static final int RENDERER_TYPE = 0;
 
     private boolean isAttach = false;
 
@@ -48,6 +51,7 @@ public class OESRenderer implements IRenderer {
      * 初始化渲染环境，获取shader字段，创建绑定纹理
      */
     public void setTexture(int textureId) {
+        Logger.d(TAG, "texture: %d", textureId);
         this.textureId = textureId;
 
         shaderProgram = GLProgramWrapper.createProgram(OESShader.VERTEX_SHADER, OESShader.FRAGMENT_SHADER);
@@ -75,11 +79,13 @@ public class OESRenderer implements IRenderer {
 
     @Override
     public void setAlpha(float alpha) {
+        Logger.d(TAG, "alpha: %f", alpha);
         this.alpha = alpha;
     }
 
     @Override
     public void setRotation(int rotation) {
+        Logger.d(TAG, "rotation: %d", rotation);
         this.rotation = rotation;
     }
 
@@ -124,6 +130,7 @@ public class OESRenderer implements IRenderer {
 
             // 设置视口为新的宽度和高度
             GLES20.glViewport(0, 0, surfaceWidth, surfaceHeight);
+            Logger.d(TAG, "viewport: %dx%d", surfaceWidth, surfaceHeight);
         }
 
         // 执行绘制操作
@@ -132,6 +139,7 @@ public class OESRenderer implements IRenderer {
 
     @Override
     public void clearFrame() {
+        Logger.d(TAG, "clear frame");
         GLES20.glClearColor(RGBA.BLACK.r(), RGBA.BLACK.g(), RGBA.BLACK.b(), RGBA.BLACK.a());
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         swapBuffers();
@@ -143,7 +151,7 @@ public class OESRenderer implements IRenderer {
     }
 
     @Override
-    public void updateViewPort(int width, int height) {
+    public void updateViewport(int width, int height) {
         if (width <= 0 || height <= 0) return;
         surfaceSizeChanged = true;
         surfaceWidth = width;
@@ -153,6 +161,12 @@ public class OESRenderer implements IRenderer {
     @Override
     public void swapBuffers() {
         eglWrapper.swapBuffers();
+    }
+
+    @Override
+    public int getType() {
+        Logger.d(TAG, "%s: %d", TAG, RENDERER_TYPE);
+        return RENDERER_TYPE;
     }
 
     private float[] textureCoordinate() {

@@ -31,7 +31,7 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
         super(surface, renderer);
     }
 
-    private native void nativeStart(String path, Surface surface);
+    private native void nativeStart(String path, Surface surface, int dataType);
 
     private native void nativeStop(long decoderPtr);
 
@@ -107,7 +107,7 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
     }
 
     private void startDecode(String path, Surface surface) {
-        nativeStart(path, surface);
+        nativeStart(path, surface, renderer.getType());
     }
 
     /**
@@ -145,6 +145,14 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
 
         return new AudioTrack(audioAttributes, audioFormat, bufferSizeInBytes,
                 AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE);
+    }
+
+    private void onYUVData(int width, int height, byte[] yData, byte[] uData, byte[] vData) {
+        renderThread.handler.post(() -> {
+            renderer.inYUV(width, height, yData, uData, vData);
+            renderer.renderFrame();
+            renderer.swapBuffers();
+        });
     }
 
     @Override

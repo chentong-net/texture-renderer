@@ -80,9 +80,9 @@ public abstract class Decoder {
         stopFlag = true;
     }
 
-    public void updateViewPort(int width, int height) {
+    public void updateViewport(int width, int height) {
         if (renderer != null) {
-            renderer.updateViewPort(width, height);
+            renderer.updateViewport(width, height);
         }
     }
 

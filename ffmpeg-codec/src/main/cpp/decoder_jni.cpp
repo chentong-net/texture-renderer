@@ -10,10 +10,21 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
 #define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, TAG, __VA_ARGS__)
 
+/**
+ * process rgba to the surface
+ */
+void process_rgba(JNIEnv *env, jobject thizRef, ANativeWindow *nativeWindow, AVFrame *av_frame,
+                  int width, int height, AVPixelFormat pix_fmt);
+
+/**
+ * process yuv to the renderer
+ */
+void process_yuv(JNIEnv *env, jobject thizRef, AVFrame *av_frame, int width, int height);
+
 extern "C"
 JNIEXPORT void JNICALL
 Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject thiz, jstring path,
-                                                           jobject surface) {
+                                                           jobject surface, int data_type) {
     const char *c_path = env->GetStringUTFChars(path, nullptr);
 
     jobject surfaceRef = env->NewGlobalRef(surface);
@@ -25,7 +36,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
     jclass jc = env->GetObjectClass(thiz);
     jfieldID jf = env->GetFieldID(jc, "decoderPtr", "J");
     env->SetLongField(thiz, jf, (jlong) decoder);
-    std::thread video_thread([&decoder, &surfaceRef, &thizRef, &jvm]() {
+    std::thread video_thread([&decoder, &surfaceRef, &thizRef, &jvm, &data_type]() {
         JNIEnv *env;
         jvm->GetEnv((void **) &env, JNI_VERSION_1_6);
         jvm->AttachCurrentThread(&env, nullptr);
@@ -39,11 +50,12 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
                                              WINDOW_FORMAT_RGBA_8888);
         };
 
-        decoderListener->onVideoFrame = [&nativeWindow, &env, &thizRef](AVFrame *av_frame,
-                                                                        int width, int height,
-                                                                        AVPixelFormat pix_fmt,
-                                                                        long frame_index,
-                                                                        int rotate) {
+        decoderListener->onVideoFrame = [&nativeWindow, &env, &thizRef, &data_type](
+                AVFrame *av_frame,
+                int width, int height,
+                AVPixelFormat pix_fmt,
+                long frame_index,
+                int rotate) {
             if (frame_index == 0) {
                 LOGD("onStart");
                 jclass cls = env->GetObjectClass(thizRef);
@@ -52,34 +64,18 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
             }
 
             LOGD("onVideoFrame");
-            SwsContext *sws_context;
-            sws_context = sws_getContext(
-                    width, height, pix_fmt,
-                    width, height, AV_PIX_FMT_RGBA,
-                    SWS_BILINEAR, nullptr, nullptr, nullptr);
-
-            AVFrame *rgb_frame = av_frame_alloc();
-            int num_bytes = av_image_get_buffer_size(AV_PIX_FMT_RGBA, width,
-                                                     height, 1);
-            auto *buffer = (uint8_t *) av_malloc(num_bytes * sizeof(uint8_t));
-            av_image_fill_arrays(rgb_frame->data, rgb_frame->linesize, buffer, AV_PIX_FMT_RGBA,
-                                 width, height, 1);
-
-            sws_scale(sws_context, av_frame->data, av_frame->linesize, 0,
-                      height, rgb_frame->data, rgb_frame->linesize);
-
-            ANativeWindow_Buffer windowBuffer;
-            if (ANativeWindow_lock(nativeWindow, &windowBuffer, nullptr) == 0) {
-                auto *dst = (uint8_t *) windowBuffer.bits;
-                int dstStride = windowBuffer.stride * 4;
-                uint8_t *src = rgb_frame->data[0];
-                int srcStride = rgb_frame->linesize[0];
-                for (int h = 0; h < height; h++) {
-                    memcpy(dst + h * dstStride, src + h * srcStride, srcStride);
-                }
-                ANativeWindow_unlockAndPost(nativeWindow);
+            switch (data_type) {
+                case 0:
+                    // process_rgba
+                    process_rgba(env, thizRef, nativeWindow, av_frame, width, height, pix_fmt);
+                    break;
+                case 1:
+                    // process_yuv
+                    process_yuv(env, thizRef, av_frame, width, height);
+                    break;
+                default:
+                    return;
             }
-            av_frame_free(&rgb_frame);
 
             jclass cls = env->GetObjectClass(thizRef);
             jmethodID java_method_id = env->GetMethodID(cls, "onDecode", "(J)V");
@@ -163,4 +159,96 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStop(JNIEnv *env, jobject t
         auto decoder = (Decoder *) decoder_ptr;
         decoder->stop();
     }
+}
+
+void process_rgba(JNIEnv *env, jobject thizRef, ANativeWindow *nativeWindow, AVFrame *av_frame,
+                  int width, int height, AVPixelFormat pix_fmt) {
+    SwsContext *sws_context;
+    sws_context = sws_getContext(
+            width, height, pix_fmt,
+            width, height, AV_PIX_FMT_RGBA,
+            SWS_BILINEAR, nullptr, nullptr, nullptr);
+
+    AVFrame *rgb_frame = av_frame_alloc();
+    int num_bytes = av_image_get_buffer_size(AV_PIX_FMT_RGBA, width,
+                                             height, 1);
+    auto *buffer = (uint8_t *) av_malloc(num_bytes * sizeof(uint8_t));
+    av_image_fill_arrays(rgb_frame->data, rgb_frame->linesize, buffer, AV_PIX_FMT_RGBA,
+                         width, height, 1);
+
+    sws_scale(sws_context, av_frame->data, av_frame->linesize, 0,
+              height, rgb_frame->data, rgb_frame->linesize);
+
+    ANativeWindow_Buffer windowBuffer;
+    if (ANativeWindow_lock(nativeWindow, &windowBuffer, nullptr) == 0) {
+        auto *dst = (uint8_t *) windowBuffer.bits;
+        int dstStride = windowBuffer.stride * 4;
+        uint8_t *src = rgb_frame->data[0];
+        int srcStride = rgb_frame->linesize[0];
+        for (int h = 0; h < height; h++) {
+            memcpy(dst + h * dstStride, src + h * srcStride, srcStride);
+        }
+        ANativeWindow_unlockAndPost(nativeWindow);
+    }
+    av_frame_free(&rgb_frame);
+}
+
+void process_yuv(JNIEnv *env, jobject thizRef, AVFrame *av_frame, int width, int height) {
+    // 计算Y、U、V数据的大小
+    int y_size = width * height;
+    int uv_size = y_size / 4; // U和V的大小通常是Y的 1/4
+
+    // 创建Y、U、V的jbyteArray
+    jbyteArray yData = env->NewByteArray(y_size);
+    jbyteArray uData = env->NewByteArray(uv_size);
+    jbyteArray vData = env->NewByteArray(uv_size);
+
+    if (yData == nullptr || uData == nullptr || vData == nullptr) {
+        LOGD("failed to allocate Y/U/V arrays");
+        return;
+    }
+
+    // 将Y数据拷贝到jbyteArray
+    jbyte *y_buffer = env->GetByteArrayElements(yData, nullptr);
+    if (y_buffer != nullptr) {
+        for (int i = 0; i < height; i++) {
+            memcpy(y_buffer + i * width, av_frame->data[0] + i * av_frame->linesize[0], width);
+        }
+        env->ReleaseByteArrayElements(yData, y_buffer, 0);
+    } else {
+        LOGD("failed to copy Y buffer");
+    }
+
+    // 将U数据拷贝到jbyteArray
+    jbyte *u_buffer = env->GetByteArrayElements(uData, nullptr);
+    if (u_buffer != nullptr) {
+        for (int i = 0; i < height / 2; i++) {
+            memcpy(u_buffer + i * width / 2, av_frame->data[1] + i * av_frame->linesize[1],
+                   width / 2);
+        }
+        env->ReleaseByteArrayElements(uData, u_buffer, 0);
+    } else {
+        LOGD("failed to copy U buffer");
+    }
+
+    // 将V数据拷贝到jbyteArray
+    jbyte *v_buffer = env->GetByteArrayElements(vData, nullptr);
+    if (v_buffer != nullptr) {
+        for (int i = 0; i < height / 2; i++) {
+            memcpy(v_buffer + i * width / 2, av_frame->data[2] + i * av_frame->linesize[2],
+                   width / 2);
+        }
+        env->ReleaseByteArrayElements(vData, v_buffer, 0);
+    } else {
+        LOGD("failed to copy V buffer");
+    }
+
+    jclass cls = env->GetObjectClass(thizRef);
+    jmethodID java_method_id = env->GetMethodID(cls, "onYUVData", "(II[B[B[B)V");
+    env->CallVoidMethod(thizRef, java_method_id, width, height, yData, uData, vData);
+
+    // 释放局部引用
+    env->DeleteLocalRef(yData);
+    env->DeleteLocalRef(uData);
+    env->DeleteLocalRef(vData);
 }

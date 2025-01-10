@@ -19,8 +19,7 @@ import androidx.constraintlayout.widget.ConstraintLayout;
 import com.stewiechen.ffmpeg.codec.FFmpegDecoder;
 import com.stewiechen.texture.renderer.decoder.Decoder;
 import com.stewiechen.texture.renderer.decoder.IDecoderListener;
-import com.stewiechen.texture.renderer.decoder.impl.HwDecoder;
-import com.stewiechen.texture.renderer.impl.OESRenderer;
+import com.stewiechen.texture.renderer.impl.yuv.YUVRenderer;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -47,7 +46,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surface, int width, int height) {
                 if (decoder != null) {
-                    decoder.updateViewPort(width, height);
+                    decoder.updateViewport(width, height);
                 }
             }
 
@@ -91,7 +90,7 @@ public class MainActivity extends AppCompatActivity {
                 String videoPath = getRealPathFromURI(selectedVideoUri);
                 if (videoPath != null) {
                     TextureView textureView = findViewById(R.id.videoView);
-                    decoder = new FFmpegDecoder(new Surface(textureView.getSurfaceTexture()), new OESRenderer());
+                    decoder = new FFmpegDecoder(new Surface(textureView.getSurfaceTexture()), new YUVRenderer());
                     decoder.setDecoderListener(new IDecoderListener() {
                         @Override
                         public void onStart(int width, int height) {

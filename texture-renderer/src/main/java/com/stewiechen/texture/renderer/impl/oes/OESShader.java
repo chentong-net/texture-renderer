@@ -1,4 +1,4 @@
-package com.stewiechen.texture.renderer.impl;
+package com.stewiechen.texture.renderer.impl.oes;
 
 class OESShader {
 
