@@ -52,6 +52,9 @@ void Decoder::decodeVideo() {
             break;
         }
     }
+    if (video_index < 0) {
+        return;
+    }
 
     const AVCodec *av_codec;
     AVCodecContext *av_codec_context;
@@ -126,6 +129,9 @@ void Decoder::decodeAudio() {
             audio_index = i;
             break;
         }
+    }
+    if (audio_index < 0) {
+        return;
     }
 
     const AVCodec *av_codec;
