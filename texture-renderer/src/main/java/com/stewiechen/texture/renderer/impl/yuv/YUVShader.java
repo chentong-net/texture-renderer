@@ -25,13 +25,13 @@ class YUVShader {
     // RGB coefficients
     public static final float[] YUV_MATRIX = {
             1f, 1f, 1f,
-            0f, -0.3441f, 1.772f,
-            1.402f, -0.7141f, 0f
+            0f, -0.344136f, 1.772f,
+            1.402f, -0.714136f, 0f
     };
 
     // YUV offset
     public static final float[] YUV_OFFSET = {
-            0f, -0.501960814f, -0.501960814f
+            0f, -0.50196078431f, -0.50196078431f
     };
 
     public static final String VERTEX_SHADER = """
