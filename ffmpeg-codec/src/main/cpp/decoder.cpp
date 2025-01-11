@@ -32,6 +32,10 @@ Decoder::Decoder(const char *path) {
     stop_flag = false;
 }
 
+void Decoder::setOption(const char *key, const char *value) {
+    av_dict_set(&options, key, value, 0);
+}
+
 void Decoder::decodeVideo() {
     long frame_index = 0;
 
@@ -40,7 +44,7 @@ void Decoder::decodeVideo() {
     av_format_context = avformat_alloc_context();
 
     // step2: open input file
-    avformat_open_input(&av_format_context, data_source, nullptr, nullptr);
+    avformat_open_input(&av_format_context, data_source, nullptr, &options);
 
     // step3: find video stream index
     avformat_find_stream_info(av_format_context, nullptr);
@@ -118,7 +122,7 @@ void Decoder::decodeAudio() {
     av_format_context = avformat_alloc_context();
 
     // step2: open input file
-    avformat_open_input(&av_format_context, data_source, nullptr, nullptr);
+    avformat_open_input(&av_format_context, data_source, nullptr, &options);
 
     // step3: find video stream index
     avformat_find_stream_info(av_format_context, nullptr);

@@ -22,20 +22,28 @@ void process_rgba(JNIEnv *env, jobject thizRef, ANativeWindow *nativeWindow, AVF
 void process_yuv(JNIEnv *env, jobject thizRef, AVFrame *av_frame, int width, int height);
 
 extern "C"
-JNIEXPORT void JNICALL
-Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject thiz, jstring path,
-                                                           jobject surface, int data_type) {
+JNIEXPORT long JNICALL
+Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativePrepare(JNIEnv *env, jobject thiz,
+                                                             jstring path) {
     const char *c_path = env->GetStringUTFChars(path, nullptr);
+    auto decoder = new Decoder(c_path);
+    return (jlong) decoder;
+}
 
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject thiz,
+                                                           long decoder_ptr,
+                                                           jobject surface, int data_type) {
     jobject surfaceRef = env->NewGlobalRef(surface);
     jobject thizRef = env->NewGlobalRef(thiz);
     JavaVM *jvm;
 
     env->GetJavaVM(&jvm);
-    auto decoder = new Decoder(c_path);
-    jclass jc = env->GetObjectClass(thiz);
-    jfieldID jf = env->GetFieldID(jc, "decoderPtr", "J");
-    env->SetLongField(thiz, jf, (jlong) decoder);
+    if (decoder_ptr == 0) {
+        return;
+    }
+    auto decoder = (Decoder *) decoder_ptr;
     std::thread video_thread([&decoder, &surfaceRef, &thizRef, &jvm, &data_type]() {
         JNIEnv *env;
         jvm->GetEnv((void **) &env, JNI_VERSION_1_6);
@@ -148,7 +156,19 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
     env->DeleteGlobalRef(surfaceRef);
     env->DeleteGlobalRef(thizRef);
-    env->ReleaseStringUTFChars(path, c_path);
+}
+
+extern "C"
+JNIEXPORT void JNICALL
+Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeSetOption(JNIEnv *env, jobject thiz,
+                                                               long decoder_ptr, jstring key,
+                                                               jstring value) {
+    if (decoder_ptr != 0) {
+        auto decoder = (Decoder *) decoder_ptr;
+        const char *c_key = env->GetStringUTFChars(key, nullptr);
+        const char *c_value = env->GetStringUTFChars(value, nullptr);
+        decoder->setOption(c_key, c_value);
+    }
 }
 
 extern "C"

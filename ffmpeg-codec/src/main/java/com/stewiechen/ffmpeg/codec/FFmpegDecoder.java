@@ -31,7 +31,11 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
         super(surface, renderer);
     }
 
-    private native void nativeStart(String path, Surface surface, int dataType);
+    private native long nativePrepare(String path);
+
+    private native void nativeStart(long decoderPtr, Surface surface, int dataType);
+
+    private native void nativeSetOption(long decoderPtr, String key, String value);
 
     private native void nativeStop(long decoderPtr);
 
@@ -43,6 +47,12 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
     @Override
     protected void onFailed(int errCode, String errMsg) {
         super.onFailed(errCode, errMsg);
+    }
+
+    @Override
+    public void prepare(String path) {
+        super.prepare(path);
+        decoderPtr = nativePrepare(path);
     }
 
     @Override
@@ -60,6 +70,12 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
     public void stop() {
         super.stop();
         nativeStop(decoderPtr);
+    }
+
+    @Override
+    public void setOption(String key, String value) {
+        super.setOption(key, value);
+        nativeSetOption(decoderPtr, key, value);
     }
 
     @Override
@@ -98,7 +114,7 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
 
         decodeThread.handler.post(() -> {
             try {
-                startDecode(path, new Surface(glSurfaceTexture));
+                startDecode(new Surface(glSurfaceTexture));
             } catch (Throwable e) {
                 Log.e(TAG, "Codec exception e: " + e.getMessage(), e);
                 onFailed(Constant.Error.DECODE, "decode error: " + e.getMessage());
@@ -106,8 +122,8 @@ public class FFmpegDecoder extends Decoder implements SurfaceTexture.OnFrameAvai
         });
     }
 
-    private void startDecode(String path, Surface surface) {
-        nativeStart(path, surface, renderer.getType());
+    private void startDecode(Surface surface) {
+        nativeStart(decoderPtr, surface, renderer.getType());
     }
 
     /**

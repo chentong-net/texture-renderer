@@ -28,6 +28,8 @@ public abstract class Decoder {
         }
     }
 
+    protected String dataSource;
+
     protected Surface surface;
     protected IRenderer renderer;
 
@@ -50,11 +52,18 @@ public abstract class Decoder {
 
     public abstract void destroy();
 
-    public void start(String path) {
+    public void prepare(String path) {
+        dataSource = path;
+    }
+
+    public void start() {
+        if (dataSource == null) {
+            return;
+        }
         if (startThread()) {
             renderThread.handler.post(() -> {
                 if (initRenderer()) {
-                    doStart(path);
+                    doStart(dataSource);
                 } else {
                     onFailed(Constant.Error.CREATE_RENDER, "create render error");
                 }
@@ -90,6 +99,9 @@ public abstract class Decoder {
         if (renderer != null) {
             renderer.setAlpha(alpha);
         }
+    }
+
+    public void setOption(String key, String value) {
     }
 
     protected boolean startThread() {

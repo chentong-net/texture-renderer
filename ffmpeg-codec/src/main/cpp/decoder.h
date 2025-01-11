@@ -20,6 +20,7 @@ extern "C" {
 
 class Decoder {
 private:
+    AVDictionary *options = nullptr;
     const char *data_source;
     VideoDecodeListener *video_decode_listener = nullptr;
     AudioDecodeListener *audio_decode_listener = nullptr;
@@ -33,6 +34,7 @@ public:
     void setVideoDecodeListener(VideoDecodeListener *listener);
     void setAudioDecodeListener(AudioDecodeListener *listener);
     void stop();
+    void setOption(const char *key, const char *value);
 };
 
 #endif //TEXTURE_RENDERER_DECODER_H

@@ -103,7 +103,8 @@ public class MainActivity extends AppCompatActivity {
                             textureView.setLayoutParams(params);
                         }
                     });
-                    decoder.start(videoPath);
+                    decoder.prepare(videoPath);
+                    decoder.start();
                 } else {
                     Toast.makeText(this, "无法获取视频路径", Toast.LENGTH_SHORT).show();
                 }
