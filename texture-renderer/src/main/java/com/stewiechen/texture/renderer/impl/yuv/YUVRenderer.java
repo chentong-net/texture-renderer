@@ -127,7 +127,8 @@ public class YUVRenderer implements IRenderer {
 
     @Override
     public void destroy() {
-
+        releaseTexture();
+        eglWrapper.release();
     }
 
     @Override
@@ -267,5 +268,9 @@ public class YUVRenderer implements IRenderer {
                     p4.x(), p4.y()
             };
         };
+    }
+
+    public void releaseTexture() {
+        GLES20.glDeleteTextures(textureId.length, textureId, 0);
     }
 }
