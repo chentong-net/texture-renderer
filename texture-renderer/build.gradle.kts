@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "com.stewiechen.texture.renderer"
+    namespace = "net.chentong.texture.renderer"
     compileSdk = 34
 
     defaultConfig {

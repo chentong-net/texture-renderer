@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace = "com.stewiechen.texture.renderer.demo"
+    namespace = "net.chentong.texture.renderer.demo"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.stewiechen.texture.renderer.demo"
+        applicationId = "net.chentong.texture.renderer.demo"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
@@ -15,7 +15,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
-            abiFilters.add("armeabi-v7a")
+//            abiFilters.add("armeabi-v7a")
             abiFilters.add("arm64-v8a")
         }
     }

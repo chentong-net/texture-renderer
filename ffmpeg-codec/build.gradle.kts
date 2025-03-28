@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "com.stewiechen.ffmpeg.codec"
+    namespace = "net.chentong.ffmpeg.codec"
     compileSdk = 34
     ndkVersion = "27.0.12077973"
 

@@ -23,7 +23,7 @@ void process_yuv(JNIEnv *env, jobject thizRef, AVFrame *av_frame, int width, int
 
 extern "C"
 JNIEXPORT long JNICALL
-Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativePrepare(JNIEnv *env, jobject thiz,
+Java_net_chentong_ffmpeg_codec_FFmpegDecoder_nativePrepare(JNIEnv *env, jobject thiz,
                                                              jstring path) {
     const char *c_path = env->GetStringUTFChars(path, nullptr);
     auto decoder = new Decoder(c_path);
@@ -32,7 +32,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativePrepare(JNIEnv *env, jobjec
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject thiz,
+Java_net_chentong_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject thiz,
                                                            long decoder_ptr,
                                                            jobject surface, int data_type) {
     jobject surfaceRef = env->NewGlobalRef(surface);
@@ -160,7 +160,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStart(JNIEnv *env, jobject 
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeSetOption(JNIEnv *env, jobject thiz,
+Java_net_chentong_ffmpeg_codec_FFmpegDecoder_nativeSetOption(JNIEnv *env, jobject thiz,
                                                                long decoder_ptr, jstring key,
                                                                jstring value) {
     if (decoder_ptr != 0) {
@@ -173,7 +173,7 @@ Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeSetOption(JNIEnv *env, jobj
 
 extern "C"
 JNIEXPORT void JNICALL
-Java_com_stewiechen_ffmpeg_codec_FFmpegDecoder_nativeStop(JNIEnv *env, jobject thiz,
+Java_net_chentong_ffmpeg_codec_FFmpegDecoder_nativeStop(JNIEnv *env, jobject thiz,
                                                           jlong decoder_ptr) {
     if (decoder_ptr != 0) {
         auto decoder = (Decoder *) decoder_ptr;
